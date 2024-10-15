@@ -1,15 +1,14 @@
-// webpack.config.js
-
 const path = require('path');
 
 module.exports = {
-  entry: './src/background.js',
+  entry: {
+    background: './src/background.js',
+    contentScript: './src/contentScript.js',
+    popup: './src/popup.js',
+  },
   output: {
     path: path.resolve(__dirname, 'dist'),
-    filename: 'background.bundle.js',
-  },
-  optimization: {
-    splitChunks: false, // Deshabilitar la división de código
+    filename: '[name].bundle.js',
   },
   module: {
     rules: [
@@ -22,4 +21,8 @@ module.exports = {
       },
     ],
   },
+  optimization: {
+    splitChunks: false,
+  },
+  devtool: 'source-map',
 };

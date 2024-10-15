@@ -1,36 +1,62 @@
-// contentScript.js
+console.log("El script de contenido se ha cargado en la página");
+// Establecer una conexión persistente con el background script
+const port = chrome.runtime.connect({ name: 'content-background' });
 
-// Función para extraer texto de la página
-function extractText() {
-    // Implementar lógica para extraer texto relevante
-    const text = document.body.innerText; // Ejemplo simple
-    return text;
-  }
-  
-  // Verificar si la extensión está activada antes de enviar el mensaje
-  chrome.storage.local.get(['extensionEnabled'], function (result) {
-    const isEnabled = result.extensionEnabled !== false; // Por defecto, está activada
-    if (isEnabled) {
-      const text = extractText();
-      chrome.runtime.sendMessage({ type: 'classify', text: text });
+// Función para extraer texto visible de la página
+function extractVisibleText() {
+  const elements = document.querySelectorAll('body *:not(script):not(style)');
+  let visibleText = '';
+
+  // Recorrer todos los elementos y extraer su texto
+  elements.forEach((element) => {
+    const style = window.getComputedStyle(element);
+    if (style.display !== 'none' && style.visibility !== 'hidden') {
+      visibleText += element.innerText + ' ';
     }
-
-    
   });
 
-  // Escuchar mensajes desde el background script
-chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
-    if (message.type === 'extensionStatusChanged') {
-      const isEnabled = message.enabled;
-      if (isEnabled) {
-        // Si se ha activado, extraer y procesar el texto
-        const text = extractText();
-        chrome.runtime.sendMessage({ type: 'classify', text: text });
-      } else {
-        // Si se ha desactivado, detener cualquier procesamiento
-        // ...
+  console.log("Texto visible extraído:", visibleText.trim()); // Verificar que el texto se está extrayendo correctamente
+  return visibleText.trim();
+}
+
+// Enviar el texto al background script para su procesamiento
+function sendTextToBackground(text) {
+  if (typeof text !== 'string') {
+    console.error("Error: El texto que se intentó enviar no es una cadena:", text);
+    return;
+  }
+  console.log("Enviando texto al background script:", text); // Verificar que el texto se está enviando
+  port.postMessage({ type: 'processText', text: text });
+
+  // Escuchar la respuesta del background script
+  port.onMessage.addListener(function (message) {
+    if (message.type === 'classificationResult') {
+      console.log("Resultado de la clasificación recibido:", message.result);
+      if (message.result[0].label === 'LABEL_1') {
+        alert('Se ha detectado contenido violento.');
       }
     }
   });
-  
-  
+}
+
+// Verificar si la extensión está activada
+chrome.storage.local.get(['extensionEnabled'], function (result) {
+  const isEnabled = result.extensionEnabled !== false; // Por defecto, está activada
+  console.log("Estado de la extensión (activada):", isEnabled); // Verificar el estado de la extensión
+  if (isEnabled) {
+    const text = extractVisibleText();
+    sendTextToBackground(text);
+  }
+});
+
+// Escuchar cambios en el estado de la extensión
+chrome.storage.onChanged.addListener(function (changes, areaName) {
+  if (areaName === 'local' && changes.extensionEnabled) {
+    const isEnabled = changes.extensionEnabled.newValue;
+    console.log("Cambio en el estado de la extensión:", isEnabled); // Verificar cambios en el estado de la extensión
+    if (isEnabled) {
+      const text = extractVisibleText();
+      sendTextToBackground(text);
+    }
+  }
+});
