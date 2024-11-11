@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Registros de Mensajes</title>
+    <style>
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+        }
+        th {
+            background-color: #f2f2f2;
+            text-align: left;
+        }
+    </style>
+    
+</head>
+<body>
+    <h1>Registros de Mensajes</h1>
+    <button id="downloadExcel">Descargar en Excel</button>
+    <table>
+        <thead>
+            <tr>
+                <th>Autor</th>
+                <th>Hora</th>
+                <th>Mensaje</th>
+                <th>Nivel de Agresividad</th>
+            </tr>
+        </thead>
+        <tbody id="logTable">
+            
+        </tbody>
+        <button id="clearLogs">Limpiar Registros</button>
+    </table>
+    <script src="options.js"></script>
+    <script src="xlsx.full.min.js"></script>
+</body>
+</html>

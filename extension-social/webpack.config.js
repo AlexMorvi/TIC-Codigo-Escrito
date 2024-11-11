@@ -1,6 +1,7 @@
 const path = require('path');
 
 module.exports = {
+  mode: 'production',
   entry: {
     background: './src/background.js',
     contentScript: './src/contentScript.js',
@@ -21,6 +22,7 @@ module.exports = {
       },
     ],
   },
+  target: 'webworker',
   optimization: {
     splitChunks: false,
   },

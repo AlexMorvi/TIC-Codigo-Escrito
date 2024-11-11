@@ -1,34 +1,28 @@
-document.addEventListener('DOMContentLoaded', function () {
-  const toggleSwitch = document.getElementById('toggle-switch');
-  const statusText = document.getElementById('status');
+document.addEventListener("DOMContentLoaded", function () {
+  const toggleSwitch = document.getElementById("toggle-switch");
+  const statusText = document.getElementById("status");
 
-  // Leer el estado guardado de la extensión cuando se abre el popup
-  chrome.storage.local.get(['extensionEnabled'], function (result) {
-    const isEnabled = result.extensionEnabled !== false; // Por defecto, está activada
-    updateUI(isEnabled);
-  });
-
-  // Manejar el cambio de estado del switch
-  toggleSwitch.addEventListener('change', function () {
+  // Escuchar cambios en el interruptor
+  toggleSwitch.addEventListener("change", () => {
     const isEnabled = toggleSwitch.checked;
+    
+    // Cambiar el texto del estado según el estado de la extensión
+    statusText.textContent = isEnabled
+      ? "La extensión está ACTIVADA"
+      : "La extensión está DESACTIVADA";
 
-    // Guardar el nuevo estado de la extensión
-    chrome.storage.local.set({ extensionEnabled: isEnabled }, function () {
-      updateUI(isEnabled);
-      // Notificar al background script sobre el cambio de estado
-      chrome.runtime.sendMessage({ type: 'toggleExtension', enabled: isEnabled }, function(response) {
-        console.log("Mensaje enviado al background:", response);
-      });
-    });
+      chrome.storage.local.set({ extensionEnabled: isEnabled });
+
+    // Enviar mensaje al background.js para activar/desactivar la extensión
+    chrome.runtime.sendMessage({ type: "toggleExtension", enabled: isEnabled });
   });
 
-  // Función para actualizar la interfaz visual del popup
-  function updateUI(isEnabled) {
+  // Inicializar el estado del interruptor y el texto de estado
+  chrome.storage.local.get(["extensionEnabled"], (result) => {
+    const isEnabled = result.extensionEnabled !== false;
     toggleSwitch.checked = isEnabled;
-    if (isEnabled) {
-      statusText.textContent = 'La extensión está ACTIVADA';
-    } else {
-      statusText.textContent = 'La extensión está DESACTIVADA';
-    }
-  }
+    statusText.textContent = isEnabled
+      ? "La extensión está ACTIVADA"
+      : "La extensión está DESACTIVADA";
+  });
 });

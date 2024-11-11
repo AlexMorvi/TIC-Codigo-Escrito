@@ -1,3 +1,5 @@
-
-extension-social/dist/model.safetensors
-extension-social/model.safetensors
+extension-social/modelo_local/*
+extension-social/modelo_local/
+extension-social/node_modules/
+extension-social/node_modules/*
+extension-social.rar

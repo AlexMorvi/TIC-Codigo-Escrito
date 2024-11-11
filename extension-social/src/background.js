@@ -1,120 +1,111 @@
-import { pipeline } from '@xenova/transformers';
+let isExtensionEnabled = true;
 
-let classifier = null;
-let isExtensionEnabled = true; // Estado de la extensión
-
-// Función para cargar el modelo
-async function loadModel() {
-  if (!classifier) {
-    try {
-      classifier = await pipeline('text-classification', {
-        model: '/dist/model.safetensors',
-        tokenizer: '/dist/tokenizer_config.json',
-      });
-      console.log("Modelo cargado correctamente");
-    } catch (error) {
-      console.error("Error al cargar el modelo:", error);
-    }
-  }
-}
-
-// Obtener el estado inicial de la extensión
-chrome.storage.local.get(['extensionEnabled'], function (result) {
-  isExtensionEnabled = result.extensionEnabled !== false; // Por defecto, está activada
-  console.log("Estado inicial de la extensión (activada):", isExtensionEnabled);
-});
-
-// Escuchar mensajes desde el popup para activar o desactivar la extensión
-chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
-  console.log('Mensaje recibido:', message);
-  console.log('Sender:', sender);
-  if (message.type === 'toggleExtension') {
-    isExtensionEnabled = message.enabled;
-    console.log("Nuevo estado de la extensión:", isExtensionEnabled);
-    // Guardar el nuevo estado en chrome.storage.local
-    chrome.storage.local.set({ extensionEnabled: isExtensionEnabled }, function () {
-      console.log('Estado de la extensión actualizado:', isExtensionEnabled);
-    });
-  }
-});
-
-// Función para procesar el texto
-async function processText(text) {
-  await loadModel();
-  if (!isExtensionEnabled) {
-    console.log("La extensión está desactivada, no se procesará el texto.");
-    return;
-  }
-  if (typeof text !== 'string') {
-    console.error('El texto proporcionado no es una cadena:', text);
-    return;
-  }
-
-  console.log("Texto recibido para clasificar:", text);
-
-  try {
-    if (typeof classifier === 'function') {
-      const result = await classifier(text);
-      console.log("Resultado de la clasificación:", result);
-      return result;
-    } else {
-      console.error("El clasificador no es una función:", classifier);
-    }
-  } catch (error) {
-    console.error("Error al clasificar el texto:", error);
-  }
-}
-
-
-// Escuchar conexiones desde content scripts
-chrome.runtime.onConnect.addListener(function (port) {
-  if (port.name === 'content-background') {
-    console.log("Conexión establecida con content script");
-    port.onMessage.addListener(async function (message) {
-      if (message.type === 'processText') {
-        const text = message.text;
-        console.log("Texto recibido del content script:", text);
-        await processText(text);
-        await loadModel();
-        const result = await classifier(text);
-        const label = result[0].label;
-
-        if (label === 'LABEL_1') {
-          // Contenido violento detectado
-          showNotification('Contenido violento detectado', 'Se ha detectado contenido violento en la página actual.');
-          saveLog(label);
-        }
-
-        // Enviar respuesta al content script si es necesario
-        port.postMessage({ type: 'classificationResult', result: result });
-      }
-    });
-  }
-});
-
-// Función para mostrar notificaciones
-function showNotification(title, message) {
-  chrome.notifications.create({
-    type: 'basic',
-    iconUrl: 'icons/icon128.png',
-    title: title,
-    message: message,
-  });
-}
-
-// Función para guardar logs
-function saveLog(violenceType) {
+function saveLogEntry(author, timestamp, message, aggressionLevel) {
   const logEntry = {
-    timestamp: new Date().toISOString(),
-    deviceName: navigator.userAgent,
-    violenceType: violenceType,
+      author,
+      timestamp,
+      message,
+      aggressionLevel
   };
 
-  chrome.storage.local.get(['logs'], function (data) {
-    const logs = data.logs || [];
-    logs.push(logEntry);
-    chrome.storage.local.set({ logs: logs });
+  // Recuperar los registros actuales, agregar el nuevo y guardar
+  chrome.storage.local.get({ logs: [] }, (result) => {
+      const logs = result.logs;
+      logs.push(logEntry);
+      chrome.storage.local.set({ logs }, () => {
+          console.log("Registro guardado:", logEntry);
+      });
   });
 }
 
+// Función para enviar el estado de la extensión a los content scripts
+function updateContentScriptState() {
+  chrome.tabs.query({}, (tabs) => {
+      tabs.forEach((tab) => {
+          chrome.tabs.sendMessage(tab.id, { type: 'updateState', enabled: isExtensionEnabled });
+      });
+  });
+}
 
+// Función para truncar texto si es demasiado largo
+function truncateText(text, maxLength = 20) {
+    return text.length > maxLength ? text.substring(0, maxLength) + "..." : text;
+}
+
+
+
+async function classifyText(text) {
+    try {
+        const response = await fetch('http://localhost:5000/classify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: text })
+        });
+
+        if (!response.ok) {
+            const errorText = await response.text();
+            throw new Error(`HTTP error! status: ${response.status}, cuerpo: ${errorText}`);
+        }
+
+        const result = await response.json();
+        console.log("Respuesta cruda del servidor:", result);
+
+        if (result && result.level && result.probability !== undefined) {
+            const message = `El mensaje "${text}" tiene un nivel de agresividad: "${result.level}" con una probabilidad de: "${result.probability.toFixed(2)}"`;
+            console.log("Respuesta completa del servidor:", { message });
+            return result;
+        } else {
+            throw new Error("La respuesta del servidor no contiene los datos esperados.");
+        }
+
+    } catch (error) {
+        console.error("Error al clasificar el texto:", error);
+        return null; 
+    }
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  console.log("Mensaje recibido en background.js:", message);
+
+  if (message.type === "toggleExtension") {
+      isExtensionEnabled = message.enabled;
+      chrome.storage.local.set({ extensionEnabled: isExtensionEnabled });
+      console.log(`La extensión está ${isExtensionEnabled ? "ACTIVADA" : "DESACTIVADA"}`);
+      updateContentScriptState();
+  } else if (message.type === "classifyText" && isExtensionEnabled) {
+      classifyText(message.text).then(response => {
+          console.log("Respuesta de clasificación:", response);
+          if (response) {
+              sendResponse(response);
+
+              // Obtener la hora actual y el autor
+              const timestamp = new Date().toLocaleString();
+              const author = "Usuario"; // Puedes modificar este valor si tienes el nombre del autor real
+
+              // Guardar el registro
+              saveLogEntry(author, timestamp, message.text, response.level);
+
+              // Mostrar la notificación (como en el código anterior)
+              let icon = '../icons/icon3_Advertence.png';
+              let notificationMessage = `El mensaje: "${truncateText(message.text, 20)}" tiene un nivel de agresividad de: "${response.level}", por favor cuida tus palabras.`;
+              if (response.level === "Violencia") {
+                  icon = '../icons/icon2_Violence.png';
+                  notificationMessage = `El mensaje : "${truncateText(message.text, 20)}" tiene un nivel de agresividad de: "${response.level}". El mensaje tiene un alto grado de violencia.`;
+              }
+              chrome.notifications.create({
+                  type: 'basic',
+                  iconUrl: icon,
+                  title: 'Clasificación de mensaje',
+                  message: notificationMessage
+              });
+
+          } else {
+              sendResponse({ error: "No se pudo clasificar el texto" });
+          }
+      }).catch(error => {
+          console.error("Error en classifyText:", error);
+          sendResponse({ error: "Ocurrió un error al intentar clasificar el texto" });
+      });
+      return true;
+  }
+});

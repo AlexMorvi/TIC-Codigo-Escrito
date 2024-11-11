@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "extension-social",
+  "name": "Clasificador de Agresividad",
   "version": "1.0",
   "description": "Detecta niveles de violencia de género en redes sociales",
   "permissions": [
@@ -9,31 +9,15 @@
     "activeTab",
     "scripting"
   ],
-  "host_permissions": [
-    "*://*.facebook.com/*",
-    "*://*.twitter.com/*",
-    "*://*.instagram.com/*",
-    "*://*.whatsapp.com/*",
-    "*://*.linkedin.com/*",
-    "*://*.tiktok.com/*",
-    "*://*.telegram.org/*",
-    "*://*.messenger.com/*"
-  ],
-  "web_accessible_resources": [
-    {
-      "resources": ["dist/model.safetensors", "dist/tokenizer_config.json"],
-      "matches": ["<all_urls>"]
-    }
-  ],
+  "host_permissions": ["http://localhost:5000/*"],
   "background": {
-    "service_worker": "background.bundle.js"
+    "service_worker": "dist/background.bundle.js"
   },
+  "options_page": "options/options.html",
   "action": {
     "default_popup": "popup.html",
     "default_icon": {
-      "16": "icons/icon16.png",
-      "48": "icons/icon48.png",
-      "128": "icons/icon128.png"
+      "16": "icons/icon1_Main.png"
     }
   },
   "content_scripts": [
@@ -48,7 +32,7 @@
         "*://*.telegram.org/*",
         "*://*.messenger.com/*"
       ],
-      "js": ["contentScript.bundle.js"],
+      "js": ["dist/contentScript.bundle.js"],
       "run_at": "document_end"
     }
   ]
