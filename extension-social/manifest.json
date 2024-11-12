@@ -30,7 +30,9 @@
         "*://*.linkedin.com/*",
         "*://*.tiktok.com/*",
         "*://*.telegram.org/*",
-        "*://*.messenger.com/*"
+        "*://*.messenger.com/*",
+        "*://*.x.com/*"
+        
       ],
       "js": ["dist/contentScript.bundle.js"],
       "run_at": "document_end"
