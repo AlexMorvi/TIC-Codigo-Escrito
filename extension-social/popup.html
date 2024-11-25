@@ -1,13 +1,37 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <title>extension-social</title>
+    <title>Clasificador de Mensajes</title>
     <style>
       body {
-        font-family: Arial, sans-serif;
-        margin: 10px;
-        width: 200px;
+        font-family: 'Arial', sans-serif;
+        width: 300px;
+        margin: 0;
+        padding: 15px;
+        background-color: #f4f4f4;
+        color: #333;
+        text-align: center;
+      }
+
+      .container {
+        background-color: white;
+        border-radius: 10px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        padding: 20px;
+      }
+
+      h1 {
+        color: #2196f3;
+        margin-bottom: 10px;
+        font-size: 1.4em;
+      }
+
+      .description {
+        font-size: 0.9em;
+        color: #666;
+        margin-bottom: 15px;
+        line-height: 1.4;
       }
 
       .switch {
@@ -15,6 +39,7 @@
         display: inline-block;
         width: 60px;
         height: 34px;
+        margin: 15px 0;
       }
 
       .switch input {
@@ -57,17 +82,24 @@
 
       #status {
         margin-top: 10px;
-        text-align: center;
+        font-weight: bold;
+        color: #2196f3;
       }
     </style>
   </head>
   <body>
-    <label class="switch">
-      <input type="checkbox" id="toggle-switch"  />
-      <span class="slider"></span>
-    </label>
-    <div id="status">La extensión está ACTIVADA</div>
+    <div class="container">
+      <h1>Clasificador de Mensajes Violentos</h1>
+      <p class="description">Esta extensión detecta y alerta sobre contenido con lenguaje agresivo, sexista o violento en tus redes sociales.</p>
+      
+      <label class="switch">
+        <input type="checkbox" id="toggle-switch" />
+        <span class="slider"></span>
+      </label>
+      
+      <div id="status">La extensión está ACTIVADA</div>
+    </div>
+    
     <script src="dist/popup.bundle.js"></script>
-
   </body>
 </html>

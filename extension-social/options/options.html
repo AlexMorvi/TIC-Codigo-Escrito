@@ -1,41 +1,110 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Registros de Mensajes</title>
+    <title>Registro de Mensajes Detectados</title>
     <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+            color: #333;
+        }
+        .container {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            padding: 20px;
+        }
+        h1 {
+            color: #2196f3;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .actions {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+        }
+        .btn {
+            background-color: #2196f3;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+        .btn:hover {
+            background-color: #1976d2;
+        }
+        .btn-danger {
+            background-color: #f44336;
+        }
+        .btn-danger:hover {
+            background-color: #d32f2f;
+        }
         table {
             width: 100%;
             border-collapse: collapse;
+            margin-top: 15px;
         }
         th, td {
             border: 1px solid #ddd;
-            padding: 8px;
+            padding: 12px;
+            text-align: left;
         }
         th {
             background-color: #f2f2f2;
-            text-align: left;
+            font-weight: bold;
+            color: #2196f3;
+        }
+        tbody tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        tbody tr:hover {
+            background-color: #f1f1f1;
+        }
+        #noLogs {
+            text-align: center;
+            color: #666;
+            padding: 20px;
         }
     </style>
-    
 </head>
 <body>
-    <h1>Registros de Mensajes</h1>
-    <button id="downloadExcel">Descargar en Excel</button>
-    <table>
-        <thead>
-            <tr>
-                <th>Autor</th>
-                <th>Hora</th>
-                <th>Mensaje</th>
-                <th>Nivel de Agresividad</th>
-            </tr>
-        </thead>
-        <tbody id="logTable">
-            
-        </tbody>
-        <button id="clearLogs">Limpiar Registros</button>
-    </table>
+    <div class="container">
+        <h1>Registro de Mensajes Detectados</h1>
+        
+        <div class="actions">
+            <button id="downloadExcel" class="btn">
+                📥 Descargar Excel
+            </button>
+            <button id="clearLogs" class="btn btn-danger">
+                🗑️ Limpiar Registros
+            </button>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Plataforma</th>
+                    <th>Hora</th>
+                    <th>Mensaje</th>
+                    <th>Nivel de Agresividad</th>
+                </tr>
+            </thead>
+            <tbody id="logTable">
+                <tr id="noLogs">
+                    <td colspan="5">No hay registros de mensajes detectados</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
     <script src="options.js"></script>
     <script src="xlsx.full.min.js"></script>
 </body>
