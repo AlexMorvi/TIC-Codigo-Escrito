@@ -2,6 +2,13 @@ from flask import Flask, request, jsonify
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 import torch
 import psutil
+import threading
+from Crypto.Cipher import AES
+from Crypto.Util.Padding import unpad
+from binascii import unhexlify
+
+
+
 
 app = Flask(__name__)
 
@@ -15,19 +22,31 @@ tokenizer = AutoTokenizer.from_pretrained(model_path)
 # Definir las etiquetas personalizadas
 labels = ["Humor y Comentarios Ofensivos", "Sexismo", "Violencia"]
 
+device_keys = {}
+device_keys_lock = threading.Lock()
+
 @app.route('/register-device', methods=['POST'])
 def register_device():
     try:
         data = request.json
         deviceId = data.get("deviceId", "")
         platforms = data.get("platforms", [])
+        encryptionKey = data.get("encryptionKey", "")
 
-        if not deviceId:
-            return jsonify({"error": "No se proporcionó deviceId"}), 400
+        if not deviceId or not encryptionKey:
+            return jsonify({"error": "No se proporcionó deviceId o encryptionKey"}), 400
+
+        with device_keys_lock:
+            device_keys[deviceId] = encryptionKey
 
         # Aquí puedes procesar el deviceId y las plataformas como desees
         print(f"Device ID recibido: {deviceId}")
+        print(f"Llave de encriptación recibida: {encryptionKey}")
         print(f"Plataformas: {platforms}")
+
+
+
+        #JOHAN ESTO DE LA LLAVE CREO QUE LE DEBES PONER EN LA BASE DE DATOS...
 
         return jsonify({"status": "Información del dispositivo recibida"}), 200
     except Exception as e:
@@ -40,10 +59,38 @@ def classify_text():
     try:
         # Obtener el texto del JSON recibido
         data = request.json
-        text = data.get("text", "")
+        encrypted_text_hex = data.get("text", "")
         platform = data.get("platform", "")
         deviceId = data.get("deviceId", "")
+        ivHex = data.get("iv", "")
 
+        if not encrypted_text_hex or not deviceId or not ivHex:
+            return jsonify({"error": "Faltan datos en la solicitud"}), 400
+
+        # Obtener la clave de cifrado correspondiente al deviceId
+        with device_keys_lock:
+            encryptionKeyHex = device_keys.get(deviceId)
+
+        if not encryptionKeyHex:
+            return jsonify({"error": "Device ID no registrado"}), 400
+
+        encryptionKey = bytes.fromhex(encryptionKeyHex)
+        iv = bytes.fromhex(ivHex)
+
+        # --- Nuevo log: ver el texto cifrado y el IV en el server ---
+        #  primero el texto cifrado recibido
+        print(f"Texto cifrado (hex) recibido: {encrypted_text_hex}")
+        # el vector de inicialización (IV) usado para descifrar
+        print(f"IV (hex) recibido: {ivHex}")
+
+
+         # Descifrar el texto
+        encrypted_text_bytes = unhexlify(encrypted_text_hex)
+        cipher = AES.new(encryptionKey, AES.MODE_CBC, iv)
+        decrypted_bytes = unpad(cipher.decrypt(encrypted_text_bytes), AES.block_size)
+        text = decrypted_bytes.decode('utf-8')
+
+        print(f"Texto descifrado del dispositivo {deviceId}: {text}")
         print(f"Clasificando texto de la plataforma: {platform}, Device ID: {deviceId}")
 
 

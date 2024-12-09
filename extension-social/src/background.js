@@ -1,3 +1,5 @@
+import CryptoJS from "crypto-js";
+
 let isExtensionEnabled = true;
 
 // Función para guardar entradas de registro
@@ -16,7 +18,6 @@ function saveLogEntry(platform, timestamp, message, aggressionLevel) {
             const logs = storageResult.logs;
             logs.push(logEntry);
             chrome.storage.local.set({ logs }, () => {
-                console.log("Registro guardado:", logEntry);
             });
         });
     });
@@ -38,6 +39,25 @@ const truncateText = (text, maxLength = 20) =>
 // Función para clasificar texto usando el servidor Flask
 async function classifyText(text, platform) {
     try {
+        const encryptionKeyHex = await new Promise((resolve) => {
+            chrome.storage.local.get(["encryptionKey"], (result) => {
+                resolve(result.encryptionKey);
+            });
+        });
+
+        const encryptionKey = CryptoJS.enc.Hex.parse(encryptionKeyHex);
+        const iv = CryptoJS.lib.WordArray.random(16); 
+
+        // Cifrar el texto
+        const encrypted = CryptoJS.AES.encrypt(text, encryptionKey, { iv: iv });
+        const encryptedText = encrypted.ciphertext.toString(CryptoJS.enc.Hex);
+        const ivHex = iv.toString(CryptoJS.enc.Hex);
+
+        // --- Nuevo: log del texto cifrado en la extensión ---
+        console.log("Texto original:", text);
+        console.log("Texto cifrado (hex):", encryptedText);
+        console.log("IV (hex):", ivHex);
+
 
         const deviceId = await new Promise((resolve) => {
             chrome.storage.local.get(["deviceId"], (result) => {
@@ -48,7 +68,7 @@ async function classifyText(text, platform) {
         const response = await fetch('http://localhost:5000/classify', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text, platform, deviceId })
+            body: JSON.stringify({ text: encryptedText, platform, deviceId, iv: ivHex })
         });
 
         if (!response.ok) {
@@ -139,7 +159,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const url = sender.tab?.url || '';
         const platform = getPlatform(url);
         classifyText(message.text, platform).then((response) => {
-            console.log("Respuesta de clasificación:", response);
             if (response) {
                 sendResponse(response);
 
@@ -182,6 +201,41 @@ chrome.runtime.onInstalled.addListener(() => {
     chrome.storage.local.set({ deviceId }, () => {
         console.log("ID único generado al instalar la extensión:", deviceId);
     });
+    // Generar clave de cifrado única
+    const encryptionKey = generateEncryptionKey();
+    chrome.storage.local.set({ encryptionKey }, () => {
+        console.log("Clave de cifrado generada y almacenada:", encryptionKey);
+    });
+
+    // Enviar deviceId y encryptionKey al servidor
+    sendEncryptionKeyToServer(deviceId, encryptionKey);
 
     getMacAddress();
 });
+
+// Generar una clave de cifrado aleatoria
+function generateEncryptionKey() {
+    const key = CryptoJS.lib.WordArray.random(32); // Clave de 256 bits
+    return key.toString(CryptoJS.enc.Hex);
+}
+
+// Función para enviar la clave de cifrado al servidor
+function sendEncryptionKeyToServer(deviceId, encryptionKey) {
+    fetch('http://localhost:5000/register-device', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deviceId, encryptionKey })
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`Error en la solicitud: ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        console.log('Clave de cifrado enviada exitosamente al servidor:', data);
+    })
+    .catch(error => {
+        console.error('Error al enviar la clave de cifrado al servidor:', error);
+    });
+}
