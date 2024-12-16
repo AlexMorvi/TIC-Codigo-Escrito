@@ -7,7 +7,8 @@
     "storage",
     "notifications",
     "activeTab",
-    "scripting"
+    "scripting",
+    "tabs"
   ],
   "host_permissions": ["http://localhost:5000/*"],
   "background": {
@@ -31,7 +32,10 @@
         "*://*.tiktok.com/*",
         "*://*.telegram.org/*",
         "*://*.messenger.com/*",
-        "*://*.x.com/*"
+        "*://*.x.com/*",
+        "*://*.outlook.com/*",
+        "*://outlook.office.com/*",
+        "*://outlook.office365.com/*"
         
       ],
       "js": ["dist/contentScript.bundle.js"],

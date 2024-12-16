@@ -127,7 +127,11 @@ const getPlatform = (url) => {
         'x.com': 'Twitter',
         'linkedin.com': 'LinkedIn',
         'telegram.org': 'Telegram',
-        'tiktok.com': 'TikTok'
+        'tiktok.com': 'TikTok',
+        'outlook.com': 'Outlook',
+        'outlook.office.com': 'Outlook',
+        'outlook.office365.com': 'Outlook',
+        
     };
 
     return Object.entries(platforms).find(([key]) => url.includes(key))?.[1] || 'Desconocida';
@@ -167,6 +171,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 const platform = getPlatform(url);
 
                 saveLogEntry(platform, timestamp, message.text, response.level);
+
+                if (message.type === "notify") {
+                    const icon = message.level === "Violencia"
+                        ? '../icons/icon2_Violence.png'
+                        : '../icons/icon3_Advertence.png';
+            
+                    const notificationMessage = message.level === "Violencia"
+                        ? `El mensaje: "${truncateText(message.text, 20)}" tiene un nivel de agresividad de: "${message.level}". El mensaje tiene un alto grado de violencia.`
+                        : `El mensaje: "${truncateText(message.text, 20)}" tiene un nivel de agresividad de: "${message.level}", por favor cuida tus palabras.`;
+            
+                    chrome.notifications.create({
+                        type: 'basic',
+                        iconUrl: icon,
+                        title: 'Clasificación de mensaje',
+                        message: notificationMessage
+                    });
+                }
 
                 if (response.level === "Sexismo" || response.level === "Violencia") {
                     const icon = response.level === "Violencia"

@@ -137,9 +137,10 @@
 // monitorTextInput();
 
 
-
 let lastTextContent = ''; 
 let extensionEnabled = true;
+let outlookSendButtonObserver = null;
+let outlookButtonListenerAdded = false;
 
 function sendTextForClassification(text) {
     if (!extensionEnabled) {
@@ -206,12 +207,10 @@ function monitorTextInput() {
                 const textElement = containerDiv.querySelector('p, span, div');
                 if (textElement) {
                     lastTextContent = textElement.textContent.trim();
-                    //console.log("Texto guardado mientras escribes:", lastTextContent);
                 }
             }
         } else {
             if (lastTextContent) {
-                //console.log("Texto enviado (desde almacenamiento temporal):", lastTextContent);
                 sendTextForClassification(lastTextContent);
                 lastTextContent = '';
             }
@@ -236,7 +235,6 @@ function monitorTextInput() {
             isSvgOrPath
         ) {
             if (lastTextContent) {
-                //console.log("Texto enviado (por clic en botón o ícono interno):", lastTextContent);
                 sendTextForClassification(lastTextContent);
                 lastTextContent = '';
             }
@@ -244,6 +242,10 @@ function monitorTextInput() {
     });
 
     observeButtonChanges();
+
+    if (window.location.hostname.includes('outlook.com') || window.location.hostname.includes('outlook.office365.com')) {
+        observeOutlookSendButton();
+    }
 }
 
 chrome.runtime.onMessage.addListener((message) => {
@@ -258,3 +260,65 @@ chrome.storage.local.get(['extensionEnabled'], (result) => {
     console.log(`Estado inicial de la extensión: ${extensionEnabled ? "ACTIVADA" : "DESACTIVADA"}`);
     monitorTextInput();
 });
+
+
+
+function getOutlookSubjectInput() {
+    const subjectInput = document.querySelector('input[type="text"][spellcheck="true"][maxlength="255"]');
+    if (subjectInput) {
+        return subjectInput.value.trim();
+    }
+    return '';
+}
+
+function getOutlookBodyText() {
+    const bodyDiv = document.querySelector('div[role="textbox"][aria-label^="Cuerpo del mensaje"]');
+    if (!bodyDiv) return '';
+    
+    let bodyText = bodyDiv.innerText || '';
+    bodyText = bodyText.replace(/Escriba \/ para insertar archivos y más/g, '').trim();
+    bodyText = bodyText.replace(/[\u200B-\u200D\uFEFF]/g, '');
+    
+    return bodyText.trim();
+}
+
+function classifyCombined(subjectText, bodyText) {
+    const combinedText = [subjectText, bodyText].filter((text) => text && text.length > 0).join(' ').trim();
+    if (combinedText) {
+        //console.log("Texto concatenado final:", combinedText);
+        sendTextForClassification(combinedText);
+    }
+}
+
+function attachSendButtonListener() {
+    const sendButton = document.querySelector('button[aria-label="Enviar"]');
+    if (sendButton && !outlookButtonListenerAdded) {
+        //console.log("Botón de enviar de Outlook encontrado y listener agregado.");
+        sendButton.addEventListener('click', () => {
+            const subjectText = getOutlookSubjectInput();
+            const bodyText = getOutlookBodyText();
+            //console.log("Asunto actual:", subjectText);
+            //console.log("Cuerpo actual:", bodyText);
+            classifyCombined(subjectText, bodyText);
+        });
+        outlookButtonListenerAdded = true;
+    } else if (!sendButton) {
+        outlookButtonListenerAdded = false;
+    }
+}
+
+function observeOutlookSendButton() {
+    if (outlookSendButtonObserver) return; // Ya está observando
+    
+    outlookSendButtonObserver = new MutationObserver(() => {
+        attachSendButtonListener();
+    });
+
+    outlookSendButtonObserver.observe(document.body, {
+        childList: true,
+        subtree: true
+    });
+
+
+    attachSendButtonListener();
+}
