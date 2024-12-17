@@ -6,8 +6,8 @@ let isExtensionEnabled = true;
 function saveLogEntry(platform, timestamp, message, aggressionLevel) {
     chrome.storage.local.get(["deviceId", "macAddress"], (result) => {
         const logEntry = {
-            deviceId: result.deviceId || "Desconocido",
-            macAddress: result.macAddress || "Desconocido",
+            deviceId: result.deviceId || "Unknown",
+            macAddress: result.macAddress || "Unknown",
             platform,
             timestamp,
             message,
@@ -54,14 +54,14 @@ async function classifyText(text, platform) {
         const ivHex = iv.toString(CryptoJS.enc.Hex);
 
         // --- Nuevo: log del texto cifrado en la extensión ---
-        console.log("Texto original:", text);
-        console.log("Texto cifrado (hex):", encryptedText);
-        console.log("IV (hex):", ivHex);
+        // console.log("Texto original:", text);
+        // console.log("Texto cifrado (hex):", encryptedText);
+        // console.log("IV (hex):", ivHex);
 
 
         const deviceId = await new Promise((resolve) => {
             chrome.storage.local.get(["deviceId"], (result) => {
-                resolve(result.deviceId || "Desconocido");
+                resolve(result.deviceId || "Unknown");
             });
         });
 
@@ -77,17 +77,17 @@ async function classifyText(text, platform) {
         }
 
         const result = await response.json();
-        console.log("Respuesta cruda del servidor:", result);
+        //console.log("Respuesta cruda del servidor:", result);
 
         if (result?.level && result.probability !== undefined) {
-            const message = `El mensaje "${text}" tiene un nivel de agresividad: "${result.level}" con una probabilidad de: "${result.probability.toFixed(2)}"`;
-            console.log("Respuesta completa del servidor:", { message });
+            const message = `The message "${text}" has a level of aggressiveness: "${result.level}" with a probability of: "${result.probability.toFixed(2)}"`;
+            //console.log("Respuesta completa del servidor:", { message });
             return result;
         }
 
-        throw new Error("La respuesta del servidor no contiene los datos esperados.");
+        throw new Error("The server response does not contain the expected data.");
     } catch (error) {
-        console.error("Error al clasificar el texto:", error);
+        console.error("Error when sorting text:", error);
         return null; 
     }
 }
@@ -96,17 +96,17 @@ async function classifyText(text, platform) {
 async function getMacAddress() {
     try {
         const response = await fetch('http://localhost:5000/get-mac');
-        if (!response.ok) throw new Error(`Error en la solicitud: ${response.statusText}`);
+        if (!response.ok) throw new Error(`Error in the application: ${response.statusText}`);
 
         const data = await response.json();
         if (data.mac) {
-            console.log("Dirección MAC obtenida:", data.mac);
+            console.log("MAC address obtained:", data.mac);
             chrome.storage.local.set({ macAddress: data.mac });
         } else {
-            console.error("No se pudo obtener la dirección MAC");
+            console.error("Could not obtain MAC address");
         }
     } catch (error) {
-        console.error("Error al obtener la dirección MAC:", error);
+        console.error("Error obtaining MAC address:", error);
     }
 }
 
@@ -139,14 +139,14 @@ const getPlatform = (url) => {
 
 // Escuchar mensajes desde content scripts o popup.js
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    console.log("Mensaje recibido en background.js:", message);
+    //console.log("Mensaje recibido en background.js:", message);
 
     // Verificar si existen deviceId y macAddress, y generarlos si no
     chrome.storage.local.get(["deviceId", "macAddress"], (result) => {
         if (!result.deviceId) {
             const deviceId = generateUniqueId();
             chrome.storage.local.set({ deviceId });
-            console.log("ID del dispositivo generado:", deviceId);
+            //console.log("ID del dispositivo generado:", deviceId);
         }
 
         if (!result.macAddress) {
@@ -157,7 +157,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === "toggleExtension") {
         isExtensionEnabled = message.enabled;
         chrome.storage.local.set({ extensionEnabled: isExtensionEnabled });
-        console.log(`La extensión está ${isExtensionEnabled ? "ACTIVADA" : "DESACTIVADA"}`);
+        console.log(`The extension is ${isExtensionEnabled ? "ON" : "OFF"}`);
         updateContentScriptState();
     } else if (message.type === "classifyText" && isExtensionEnabled) {
         const url = sender.tab?.url || '';
@@ -173,13 +173,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 saveLogEntry(platform, timestamp, message.text, response.level);
 
                 if (message.type === "notify") {
-                    const icon = message.level === "Violencia"
+                    const icon = message.level === "Violence"
                         ? '../icons/icon2_Violence.png'
                         : '../icons/icon3_Advertence.png';
             
-                    const notificationMessage = message.level === "Violencia"
-                        ? `El mensaje: "${truncateText(message.text, 20)}" tiene un nivel de agresividad de: "${message.level}". El mensaje tiene un alto grado de violencia.`
-                        : `El mensaje: "${truncateText(message.text, 20)}" tiene un nivel de agresividad de: "${message.level}", por favor cuida tus palabras.`;
+                    const notificationMessage = message.level === "Violence"
+                        ? `The message: "${truncateText(message.text, 20)}" has an aggressiveness level of: "${message.level}". The message has a high degree of violence.`
+                        : `The message: "${truncateText(message.text, 20)}" has an aggressiveness level of: "${message.level}", please watch your words.`;
             
                     chrome.notifications.create({
                         type: 'basic',
@@ -189,14 +189,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                     });
                 }
 
-                if (response.level === "Sexismo" || response.level === "Violencia") {
-                    const icon = response.level === "Violencia"
+                if (response.level === "Sexism" || response.level === "Violence") {
+                    const icon = response.level === "Violence"
                         ? '../icons/icon2_Violence.png'
                         : '../icons/icon3_Advertence.png';
 
-                    const notificationMessage = response.level === "Violencia"
-                        ? `El mensaje: "${truncateText(message.text, 20)}" tiene un nivel de agresividad de: "${response.level}". El mensaje tiene un alto grado de violencia.`
-                        : `El mensaje: "${truncateText(message.text, 20)}" tiene un nivel de agresividad de: "${response.level}", por favor cuida tus palabras.`;
+                    const notificationMessage = response.level === "Violence"
+                        ? `The message: "${truncateText(message.text, 20)}" has an aggressiveness level of: "${response.level}".  The message has a high degree of violence.`
+                        : `The message: "${truncateText(message.text, 20)}" has an aggressiveness level of: "${response.level}", please watch your words.`;
 
                     chrome.notifications.create({
                         type: 'basic',
@@ -206,11 +206,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                     });
                 }
             } else {
-                sendResponse({ error: "No se pudo clasificar el texto" });
+                sendResponse({ error: "Text could not be classified" });
             }
         }).catch((error) => {
-            console.error("Error en classifyText:", error);
-            sendResponse({ error: "Ocurrió un error al intentar clasificar el texto" });
+            console.error("Error in classifyText:", error);
+            sendResponse({ error: "An error occurred while trying to classify the text" });
         });
         return true; 
     }
@@ -220,12 +220,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 chrome.runtime.onInstalled.addListener(() => {
     const deviceId = generateUniqueId();
     chrome.storage.local.set({ deviceId }, () => {
-        console.log("ID único generado al instalar la extensión:", deviceId);
+        //console.log("ID único generado al instalar la extensión:", deviceId);
     });
     // Generar clave de cifrado única
     const encryptionKey = generateEncryptionKey();
     chrome.storage.local.set({ encryptionKey }, () => {
-        console.log("Clave de cifrado generada y almacenada:", encryptionKey);
+        //console.log("Clave de cifrado generada y almacenada:", encryptionKey);
     });
 
     // Enviar deviceId y encryptionKey al servidor
@@ -249,14 +249,14 @@ function sendEncryptionKeyToServer(deviceId, encryptionKey) {
     })
     .then(response => {
         if (!response.ok) {
-            throw new Error(`Error en la solicitud: ${response.status}`);
+            throw new Error(`Error in the application: ${response.status}`);
         }
         return response.json();
     })
     .then(data => {
-        console.log('Clave de cifrado enviada exitosamente al servidor:', data);
+        console.log('Encryption key successfully sent to the server:', data);
     })
     .catch(error => {
-        console.error('Error al enviar la clave de cifrado al servidor:', error);
+        console.error('Error sending encryption key to server:', error);
     });
 }

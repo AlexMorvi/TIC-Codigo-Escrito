@@ -6,15 +6,15 @@ function sendDeviceInfoToServer(deviceId, platforms) {
     })
     .then(response => {
         if (!response.ok) {
-            throw new Error(`Error en la solicitud: ${response.status}`);
+            throw new Error(`Error in the application: ${response.status}`);
         }
         return response.json();
     })
     .then(data => {
-        console.log('Información del dispositivo enviada exitosamente:', data);
+        console.log('Device information sent successfully:', data);
     })
     .catch(error => {
-        console.error('Error al enviar la información del dispositivo:', error);
+        console.error('Error sending device information:', error);
     });
 }
 
@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
         logs.forEach(log => {
             const row = logTable.insertRow();
             row.innerHTML = `
-                <td>${log.deviceId || "Desconocido"}</td>
+                <td>${log.deviceId || "Unknown"}</td>
                 <td>${log.platform}</td>
                 <td>${log.timestamp}</td>
                 <td>${truncateMessage(log.message)}</td>
@@ -65,7 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderLogs(result.logs);
     });
     chrome.storage.local.get({ deviceId: null, logs: [] }, (result) => {
-        const deviceId = result.deviceId || "Desconocido";
+        const deviceId = result.deviceId || "Unknown";
         const logs = result.logs;
         renderLogs(logs);
 
@@ -80,7 +80,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('clearLogs').addEventListener('click', () => {
         chrome.storage.local.set({ logs: [] }, () => {
             renderLogs([]);
-            console.log("Todos los registros han sido eliminados.");
+            console.log("All records have been deleted.");
         });
     });
   
@@ -88,18 +88,18 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('downloadExcel').addEventListener('click', () => {
         chrome.storage.local.get({ logs: [] }, (result) => {
             const data = result.logs.map(log => ({
-                'ID': log.deviceId || "Desconocido",
-                'Plataforma': log.platform,
-                'Hora': log.timestamp,
-                'Mensaje': log.message,
-                'Nivel de Agresividad': log.aggressionLevel
+                'ID': log.deviceId || "Unknown",
+                'Platform': log.platform,
+                'Time': log.timestamp,
+                'Message': log.message,
+                'Level of Aggressiveness': log.aggressionLevel
             }));
   
             // Use XLSX to generate Excel file
             const workbook = XLSX.utils.book_new();
             const worksheet = XLSX.utils.json_to_sheet(data);
-            XLSX.utils.book_append_sheet(workbook, worksheet, 'Registros');
-            XLSX.writeFile(workbook, 'registros_de_mensajes.xlsx');
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Registrations');
+            XLSX.writeFile(workbook, 'message_records.xlsx');
         });
     });
   });

@@ -144,20 +144,20 @@ let outlookButtonListenerAdded = false;
 
 function sendTextForClassification(text) {
     if (!extensionEnabled) {
-        console.warn("La extensión está desactivada. Por favor, actívala para ver el nivel de agresividad de tus mensajes.");
+        console.warn("The extension is disabled. Please enable it to check the aggressiveness level of your messages.");
         return; 
     }
     
     chrome.runtime.sendMessage({ type: 'classifyText', text }, (response) => {
         if (chrome.runtime.lastError) {
-            console.error("Error al enviar mensaje:", chrome.runtime.lastError);
+            console.error("Error sending the message:", chrome.runtime.lastError);
             return;
         }
         
         if (response && !response.error) {
-            console.log(`Resultado de clasificación: ${response.level} (Probabilidad: ${response.probability.toFixed(2)})`);
+            console.log(`Classification result: ${response.level} (Probability: ${response.probability.toFixed(2)})`);
         } else {
-            console.error("Error en la clasificación del texto:", response.error || "Respuesta inválida");
+            console.error("Error in text classification:", response.error || "Invalid response.");
         }
     });
 }
@@ -251,13 +251,13 @@ function monitorTextInput() {
 chrome.runtime.onMessage.addListener((message) => {
     if (message.type === 'updateState') {
         extensionEnabled = message.enabled;
-        console.log(`Estado de la extensión actualizado: ${extensionEnabled ? "ACTIVADA" : "DESACTIVADA"}`);
+        console.log(`Extension status updated: ${extensionEnabled ? "ON" : "OFF"}`);
     }
 });
 
 chrome.storage.local.get(['extensionEnabled'], (result) => {
     extensionEnabled = result.extensionEnabled !== false;
-    console.log(`Estado inicial de la extensión: ${extensionEnabled ? "ACTIVADA" : "DESACTIVADA"}`);
+    console.log(`Initial status of the extension: ${extensionEnabled ? "ON" : "OFF"}`);
     monitorTextInput();
 });
 

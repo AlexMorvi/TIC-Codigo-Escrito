@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Registro de Mensajes Detectados</title>
+    <title>Log of Detected Messages</title>
     <style>
         body {
             font-family: 'Arial', sans-serif;
@@ -76,14 +76,14 @@
 </head>
 <body>
     <div class="container">
-        <h1>Registro de Mensajes Detectados</h1>
+        <h1>Log of Detected Messages</h1>
         
         <div class="actions">
             <button id="downloadExcel" class="btn">
-                📥 Descargar Excel
+                📥 Download Excel
             </button>
             <button id="clearLogs" class="btn btn-danger">
-                🗑️ Limpiar Registros
+                🗑️ Clear Logs
             </button>
         </div>
 
@@ -91,15 +91,15 @@
             <thead>
                 <tr>
                     <th>ID</th>
-                    <th>Plataforma</th>
-                    <th>Hora</th>
-                    <th>Mensaje</th>
-                    <th>Nivel de Agresividad</th>
+                    <th>Platform</th>
+                    <th>Time</th>
+                    <th>Message</th>
+                    <th>Level of Aggressiveness</th>
                 </tr>
             </thead>
             <tbody id="logTable">
                 <tr id="noLogs">
-                    <td colspan="5">No hay registros de mensajes detectados</td>
+                    <td colspan="5">No message logs detected</td>
                 </tr>
             </tbody>
         </table>

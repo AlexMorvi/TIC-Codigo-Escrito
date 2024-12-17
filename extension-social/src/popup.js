@@ -4,8 +4,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function updateStatusText(isEnabled) {
     statusText.textContent = isEnabled
-      ? "La extensión está ACTIVADA"
-      : "La extensión está DESACTIVADA";
+      ? "The extension is ON"
+      : "The extension is OFF";
     chrome.storage.local.set({ extensionEnabled: isEnabled });
   }
 

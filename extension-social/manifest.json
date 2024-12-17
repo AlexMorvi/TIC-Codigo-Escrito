@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Clasificador de Agresividad",
+  "name": "Aggressiveness Classifier",
   "version": "1.0",
-  "description": "Detecta niveles de violencia de género en redes sociales",
+  "description": "Detects levels of gender violence in social networks",
   "permissions": [
     "storage",
     "notifications",

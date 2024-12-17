@@ -283,6 +283,7 @@ import hashlib
 import os
 
 
+
 DB_PATH = "logs.db"
 
 # Función para inicializar la base de datos
@@ -312,7 +313,7 @@ init_db()
 # Función para registrar un log
 def log_to_db(mac, device_id, platform, message, classification):
     # Generar un timestamp
-    timestamp = datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')
+    timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
     # Generar un salt aleatorio
     salt = os.urandom(16).hex()
@@ -342,7 +343,7 @@ model = AutoModelForSequenceClassification.from_pretrained(model_path)
 tokenizer = AutoTokenizer.from_pretrained(model_path)
 
 # Definir las etiquetas personalizadas
-labels = ["Humor y Comentarios Ofensivos", "Sexismo", "Violencia"]
+labels = ["Humor and Offensive Comments", "Sexism", "Violence"]
 
 device_keys = {}
 device_keys_lock = threading.Lock()
@@ -353,27 +354,29 @@ def register_device():
         data = request.json
         deviceId = data.get("deviceId", "")
         platforms = data.get("platforms", [])
-        encryptionKey = data.get("encryptionKey", "")
+        encryptionKey = data.get("encryptionKey", None)
 
         if not deviceId or not encryptionKey:
-            return jsonify({"error": "No se proporcionó deviceId o encryptionKey"}), 400
+            return jsonify({"error": "No deviceId or encryptionKey was provided."}), 400
 
         with device_keys_lock:
             device_keys[deviceId] = encryptionKey
 
         # Aquí puedes procesar el deviceId y las plataformas como desees
+        """
         print(f"Device ID recibido: {deviceId}")
         print(f"Llave de encriptación recibida: {encryptionKey}")
         print(f"Plataformas: {platforms}")
+        """
 
 
 
-        #JOHAN ESTO DE LA LLAVE CREO QUE LE DEBES PONER EN LA BASE DE DATOS...
+        
 
-        return jsonify({"status": "Información del dispositivo recibida"}), 200
+        return jsonify({"status": "Device information received"}), 200
     except Exception as e:
-        print(f"Error en register_device: {e}")
-        return jsonify({"error": "Error interno del servidor"}), 500
+        print(f"Error in register_device: {e}")
+        return jsonify({"error": "Intern Server Error"}), 500
 
 
 # Modificar el endpoint classify para registrar los logs
@@ -388,21 +391,23 @@ def classify_text():
         ivHex = data.get("iv", "")
 
         if not encrypted_text_hex or not deviceId or not ivHex:
-            return jsonify({"error": "Faltan datos en la solicitud"}), 400
+            return jsonify({"error": "Missing data in the application"}), 400
 
         # Obtener la clave de cifrado correspondiente al deviceId
         with device_keys_lock:
             encryptionKeyHex = device_keys.get(deviceId)
 
         if not encryptionKeyHex:
-            return jsonify({"error": "Device ID no registrado"}), 400
+            return jsonify({"error": "Device ID don't registred"}), 400
 
         encryptionKey = bytes.fromhex(encryptionKeyHex)
         iv = bytes.fromhex(ivHex)
 
         # --- Nuevo log: ver el texto cifrado y el IV en el server ---
+        """
         print(f"Texto cifrado (hex) recibido: {encrypted_text_hex}")
         print(f"IV (hex) recibido: {ivHex}")
+        """
 
         # Descifrar el texto
         encrypted_text_bytes = unhexlify(encrypted_text_hex)
@@ -410,11 +415,11 @@ def classify_text():
         decrypted_bytes = unpad(cipher.decrypt(encrypted_text_bytes), AES.block_size)
         text = decrypted_bytes.decode('utf-8')
 
-        print(f"Texto descifrado del dispositivo {deviceId}: {text}")
-        print(f"Clasificando texto de la plataforma: {platform}, Device ID: {deviceId}")
+        print(f"Device decrypted text {deviceId}: {text}")
+        print(f"Sorting text from the platform: {platform}, Device ID: {deviceId}")
 
         if not text:
-            return jsonify({"error": "No se proporcionó texto para clasificar"}), 400
+            return jsonify({"error": "No text provided for classification"}), 400
 
         # Tokenizar el texto y obtener los logits
         inputs = tokenizer(text, return_tensors="pt")
@@ -446,15 +451,12 @@ def classify_text():
 
         return jsonify(response)
     except Exception as e:
-        print(f"Error al clasificar el texto: {e}")
-        return jsonify({"error": "Error interno del servidor"}), 500
+        print(f"Error when classifying the text: {e}")
+        return jsonify({"error": "Intern Server Error"}), 500
 
 
 @app.route('/get-mac', methods=['GET'])
 def get_mac_address():
-    """
-    Obtener la dirección MAC de las interfaces de red.
-    """
     try:
         mac_addresses = []
         for interface, addrs in psutil.net_if_addrs().items():
@@ -464,14 +466,14 @@ def get_mac_address():
 
         if mac_addresses:
             mac = mac_addresses[0]  # Seleccionar la primera MAC válida
-            print(f"Dirección MAC solicitada: {mac}")  # <-- Mensaje en la consola del servidor
+            print(f"MAC address requested: {mac}")
             return jsonify({"mac": mac}), 200
         else:
-            print("No se encontraron direcciones MAC válidas.")  # <-- Mensaje de error en la consola del servidor
-            return jsonify({"error": "No se encontraron direcciones MAC"}), 404
+            print("No valid MAC addresses were found.")  # <-- Mensaje de error en la consola del servidor
+            return jsonify({"error": "No MAC addresses found"}), 404
     except Exception as e:
-        print(f"Error al obtener la MAC: {e}")  # <-- Mensaje de error en la consola del servidor
-        return jsonify({"error": "Error interno del servidor"}), 500
+        print(f"Error obtaining the MAC: {e}")  # <-- Mensaje de error en la consola del servidor
+        return jsonify({"error": "Internal server error"}), 500
 
 
 
