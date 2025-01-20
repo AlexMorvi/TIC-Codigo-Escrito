@@ -137,16 +137,29 @@ const getPlatform = (url) => {
     return Object.entries(platforms).find(([key]) => url.includes(key))?.[1] || 'Desconocida';
 };
 
+let sexismCount = 0;
+
+function blockInternet() {
+    fetch('http://localhost:5000/block-internet', {
+        method: 'POST',
+    })
+    .then(response => response.json())
+    .then(data => {
+        console.log(data.status); // "Internet blocked"
+    })
+    .catch(error => {
+        console.error("Error blocking internet:", error);
+    });
+}
+
+
+
 // Escuchar mensajes desde content scripts o popup.js
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    //console.log("Mensaje recibido en background.js:", message);
-
-    // Verificar si existen deviceId y macAddress, y generarlos si no
     chrome.storage.local.get(["deviceId", "macAddress"], (result) => {
         if (!result.deviceId) {
             const deviceId = generateUniqueId();
             chrome.storage.local.set({ deviceId });
-            //console.log("ID del dispositivo generado:", deviceId);
         }
 
         if (!result.macAddress) {
@@ -172,39 +185,34 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
                 saveLogEntry(platform, timestamp, message.text, response.level);
 
-                if (message.type === "notify") {
-                    const icon = message.level === "Violence"
-                        ? '../icons/icon2_Violence.png'
-                        : '../icons/icon3_Advertence.png';
-            
-                    const notificationMessage = message.level === "Violence"
-                        ? `The message: "${truncateText(message.text, 20)}" has an aggressiveness level of: "${message.level}". The message has a high degree of violence.`
-                        : `The message: "${truncateText(message.text, 20)}" has an aggressiveness level of: "${message.level}", please watch your words.`;
-            
-                    chrome.notifications.create({
-                        type: 'basic',
-                        iconUrl: icon,
-                        title: 'Clasificación de mensaje',
-                        message: notificationMessage
-                    });
+                // Lógica de bloqueo para mensajes "Violence" y "Sexism"
+                if (response.level === "Violence") {
+                    console.log("Violence detected. Blocking internet...");
+                    blockInternet(); // Bloquea el internet de inmediato
+                } else if (response.level === "Sexism") {
+                    sexismCount++; // Incrementa el contador de "Sexism"
+                    console.log(`Sexism count: ${sexismCount}`);
+                    if (sexismCount >= 5) {
+                        console.log("5 instances of Sexism detected. Blocking internet...");
+                        blockInternet(); // Bloquea internet después de 5 mensajes
+                    }
                 }
 
-                if (response.level === "Sexism" || response.level === "Violence") {
-                    const icon = response.level === "Violence"
-                        ? '../icons/icon2_Violence.png'
-                        : '../icons/icon3_Advertence.png';
+                // Notificaciones para el usuario
+                const icon = response.level === "Violence"
+                    ? '../icons/icon2_Violence.png'
+                    : '../icons/icon3_Advertence.png';
 
-                    const notificationMessage = response.level === "Violence"
-                        ? `The message: "${truncateText(message.text, 20)}" has an aggressiveness level of: "${response.level}".  The message has a high degree of violence.`
-                        : `The message: "${truncateText(message.text, 20)}" has an aggressiveness level of: "${response.level}", please watch your words.`;
+                const notificationMessage = response.level === "Violence"
+                    ? `The message: "${truncateText(message.text, 20)}" has an aggressiveness level of: "${response.level}". The message has a high degree of violence.`
+                    : `The message: "${truncateText(message.text, 20)}" has an aggressiveness level of: "${response.level}", please watch your words.`;
 
-                    chrome.notifications.create({
-                        type: 'basic',
-                        iconUrl: icon,
-                        title: 'Clasificación de mensaje',
-                        message: notificationMessage
-                    });
-                }
+                chrome.notifications.create({
+                    type: 'basic',
+                    iconUrl: icon,
+                    title: 'Message Classification',
+                    message: notificationMessage
+                });
             } else {
                 sendResponse({ error: "Text could not be classified" });
             }
@@ -215,7 +223,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true; 
     }
 });
-
 // Llamar a las funciones para generar el ID y obtener la dirección MAC al instalarse la extensión
 chrome.runtime.onInstalled.addListener(() => {
     const deviceId = generateUniqueId();

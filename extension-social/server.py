@@ -281,7 +281,7 @@ import sqlite3
 from datetime import datetime
 import hashlib
 import os
-
+import subprocess 
 
 
 DB_PATH = "logs.db"
@@ -348,6 +348,44 @@ labels = ["Humor and Offensive Comments", "Sexism", "Violence"]
 device_keys = {}
 device_keys_lock = threading.Lock()
 
+@app.route('/block-internet', methods=['POST'])
+def block_internet():
+    try:
+        # Ejecutar el script de PowerShell con permisos de administrador
+        subprocess.run([
+            "powershell",
+            "-Command",
+            "Start-Process powershell -ArgumentList '-ExecutionPolicy Bypass -File C:\\Scripts\\blockInternet.ps1' -Verb RunAs"
+        ], check=True)
+        return jsonify({"status": "Internet blocked"}), 200
+    except Exception as e:
+        print(f"Error blocking internet: {e}")
+        return jsonify({"error": "Failed to block internet"}), 500
+
+@app.route('/unblock-internet', methods=['POST'])
+def unblock_internet():
+    try:
+        # Ejecutar el script de PowerShell con permisos de administrador
+        subprocess.run([
+            "powershell",
+            "-Command",
+            "Start-Process powershell -ArgumentList '-ExecutionPolicy Bypass -File C:\\Scripts\\unblockInternet.ps1' -Verb RunAs"
+        ], check=True)
+        return jsonify({"status": "Internet restored"}), 200
+    except Exception as e:
+        print(f"Error unblocking internet: {e}")
+        return jsonify({"error": "Failed to unblock internet"}), 500
+
+sexism_count = 0  # Contador global para mensajes clasificados como "Sexism"
+
+@app.route('/reset-counter', methods=['POST'])
+def reset_counter():
+    global sexism_count
+    sexism_count = 0  # Reinicia el contador
+    print("Counter reset to 0.")
+    return jsonify({"status": "Counter reset to 0"}), 200
+
+
 @app.route('/register-device', methods=['POST'])
 def register_device():
     try:
@@ -368,6 +406,7 @@ def register_device():
         print(f"Llave de encriptación recibida: {encryptionKey}")
         print(f"Plataformas: {platforms}")
         """
+        
 
 
 
