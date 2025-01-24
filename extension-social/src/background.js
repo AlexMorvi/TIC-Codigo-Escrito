@@ -1,88 +1,92 @@
+// Importa la biblioteca CryptoJS para realizar operaciones de cifrado.
 import CryptoJS from "crypto-js";
 
+// Variable para almacenar si la extensión está habilitada o deshabilitada.
 let isExtensionEnabled = true;
 
-// Función para guardar entradas de registro
+// Función para guardar entradas de registro (logs) en el almacenamiento local.
 function saveLogEntry(platform, timestamp, message, aggressionLevel) {
+    // Obtiene información almacenada como el deviceId y macAddress.
     chrome.storage.local.get(["deviceId", "macAddress"], (result) => {
         const logEntry = {
-            deviceId: result.deviceId || "Unknown",
-            macAddress: result.macAddress || "Unknown",
-            platform,
-            timestamp,
-            message,
-            aggressionLevel
+            deviceId: result.deviceId || "Unknown", // ID del dispositivo o "Unknown" si no está disponible.
+            macAddress: result.macAddress || "Unknown", // Dirección MAC o "Unknown".
+            platform, // Plataforma donde se detectó el mensaje.
+            timestamp, // Fecha y hora de la detección.
+            message, // Mensaje clasificado.
+            aggressionLevel // Nivel de agresividad detectado.
         };
 
+        // Obtiene la lista de logs almacenados y añade el nuevo registro.
         chrome.storage.local.get({ logs: [] }, (storageResult) => {
-            const logs = storageResult.logs;
-            logs.push(logEntry);
+            const logs = storageResult.logs; // Recupera los logs existentes.
+            logs.push(logEntry); // Añade el nuevo registro.
             chrome.storage.local.set({ logs }, () => {
+                // Callback vacío: el nuevo registro ya se guardó.
             });
         });
     });
 }
 
-// Función para enviar el estado de la extensión a los content scripts
+// Función para actualizar el estado de la extensión en los scripts de contenido.
 function updateContentScriptState() {
+    // Obtiene todas las pestañas abiertas en el navegador.
     chrome.tabs.query({}, (tabs) => 
+        // Envía un mensaje a cada pestaña informando si la extensión está habilitada o no.
         tabs.forEach((tab) => 
             chrome.tabs.sendMessage(tab.id, { type: 'updateState', enabled: isExtensionEnabled })
         )
     );
 }
 
-// Función para truncar texto si es demasiado largo
+// Función para truncar texto largo a un tamaño máximo.
 const truncateText = (text, maxLength = 20) => 
     text.length > maxLength ? text.substring(0, maxLength) + "..." : text;
 
-// Función para clasificar texto usando el servidor Flask
+// Función para clasificar texto enviándolo al servidor Flask.
 async function classifyText(text, platform) {
     try {
+        // Obtiene la clave de cifrado desde el almacenamiento local.
         const encryptionKeyHex = await new Promise((resolve) => {
             chrome.storage.local.get(["encryptionKey"], (result) => {
                 resolve(result.encryptionKey);
             });
         });
 
+        // Convierte la clave de cifrado a un formato hexadecimal.
         const encryptionKey = CryptoJS.enc.Hex.parse(encryptionKeyHex);
-        const iv = CryptoJS.lib.WordArray.random(16); 
+        const iv = CryptoJS.lib.WordArray.random(16); // Genera un IV aleatorio.
 
-        // Cifrar el texto
+        // Cifra el texto utilizando AES.
         const encrypted = CryptoJS.AES.encrypt(text, encryptionKey, { iv: iv });
-        const encryptedText = encrypted.ciphertext.toString(CryptoJS.enc.Hex);
-        const ivHex = iv.toString(CryptoJS.enc.Hex);
+        const encryptedText = encrypted.ciphertext.toString(CryptoJS.enc.Hex); // Texto cifrado.
+        const ivHex = iv.toString(CryptoJS.enc.Hex); // IV en formato hexadecimal.
 
-        // --- Nuevo: log del texto cifrado en la extensión ---
-        // console.log("Texto original:", text);
-        // console.log("Texto cifrado (hex):", encryptedText);
-        // console.log("IV (hex):", ivHex);
-
-
+        // Obtiene el deviceId desde el almacenamiento local.
         const deviceId = await new Promise((resolve) => {
             chrome.storage.local.get(["deviceId"], (result) => {
                 resolve(result.deviceId || "Unknown");
             });
         });
 
+        // Envía el texto cifrado al servidor Flask para clasificarlo.
         const response = await fetch('http://localhost:5000/classify', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ text: encryptedText, platform, deviceId, iv: ivHex })
         });
 
+        // Maneja errores en la respuesta HTTP.
         if (!response.ok) {
             const errorText = await response.text();
             throw new Error(`HTTP error! status: ${response.status}, cuerpo: ${errorText}`);
         }
 
-        const result = await response.json();
-        //console.log("Respuesta cruda del servidor:", result);
+        const result = await response.json(); // Convierte la respuesta a JSON.
 
+        // Verifica si la respuesta contiene el nivel de agresividad y su probabilidad.
         if (result?.level && result.probability !== undefined) {
-            const message = `The message "${text}" has a level of aggressiveness: "${result.level}" with a probability of: "${result.probability.toFixed(2)}"`;
-            //console.log("Respuesta completa del servidor:", { message });
-            return result;
+            return result; // Devuelve los resultados al llamador.
         }
 
         throw new Error("The server response does not contain the expected data.");
@@ -92,16 +96,16 @@ async function classifyText(text, platform) {
     }
 }
 
-// Función para obtener la dirección MAC desde el servidor Flask
+// Función para obtener la dirección MAC desde el servidor Flask.
 async function getMacAddress() {
     try {
-        const response = await fetch('http://localhost:5000/get-mac');
+        const response = await fetch('http://localhost:5000/get-mac'); // Solicita la dirección MAC.
         if (!response.ok) throw new Error(`Error in the application: ${response.statusText}`);
 
         const data = await response.json();
         if (data.mac) {
             console.log("MAC address obtained:", data.mac);
-            chrome.storage.local.set({ macAddress: data.mac });
+            chrome.storage.local.set({ macAddress: data.mac }); // Guarda la MAC en el almacenamiento local.
         } else {
             console.error("Could not obtain MAC address");
         }
@@ -110,7 +114,7 @@ async function getMacAddress() {
     }
 }
 
-// Generar un ID único para los dispositivos
+// Genera un ID único para identificar al dispositivo.
 const generateUniqueId = () => 
     'xxxx-xxxx-4xxx-yxxx-xxxxxx'.replace(/[xy]/g, (c) => {
         const r = Math.random() * 16 | 0;
@@ -118,7 +122,7 @@ const generateUniqueId = () =>
         return v.toString(16);
     });
 
-// Función para determinar la plataforma en base a la URL
+// Función para identificar la plataforma según la URL del navegador.
 const getPlatform = (url) => {
     const platforms = {
         'whatsapp.com': 'WhatsApp',
@@ -131,14 +135,16 @@ const getPlatform = (url) => {
         'outlook.com': 'Outlook',
         'outlook.office.com': 'Outlook',
         'outlook.office365.com': 'Outlook',
-        
     };
 
+    // Busca la plataforma en el objeto platforms comparando la URL.
     return Object.entries(platforms).find(([key]) => url.includes(key))?.[1] || 'Desconocida';
 };
 
+// Variable para contar los mensajes sexistas detectados.
 let sexismCount = 0;
 
+// Función para bloquear el acceso a internet.
 function blockInternet() {
     fetch('http://localhost:5000/block-internet', {
         method: 'POST',
@@ -152,10 +158,9 @@ function blockInternet() {
     });
 }
 
-
-
-// Escuchar mensajes desde content scripts o popup.js
+// Escucha mensajes enviados desde los scripts de contenido o el popup.js.
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    // Si no hay deviceId o macAddress, los genera o solicita.
     chrome.storage.local.get(["deviceId", "macAddress"], (result) => {
         if (!result.deviceId) {
             const deviceId = generateUniqueId();
@@ -167,45 +172,39 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
     });
 
+    // Si el mensaje es para activar/desactivar la extensión.
     if (message.type === "toggleExtension") {
-        isExtensionEnabled = message.enabled;
+        isExtensionEnabled = message.enabled; // Actualiza el estado de la extensión.
         chrome.storage.local.set({ extensionEnabled: isExtensionEnabled });
         console.log(`The extension is ${isExtensionEnabled ? "ON" : "OFF"}`);
-        updateContentScriptState();
+        updateContentScriptState(); // Notifica a los content scripts.
     } else if (message.type === "classifyText" && isExtensionEnabled) {
-        const url = sender.tab?.url || '';
-        const platform = getPlatform(url);
+        const platform = getPlatform(sender.tab?.url || ''); // Detecta la plataforma.
         classifyText(message.text, platform).then((response) => {
             if (response) {
-                sendResponse(response);
+                sendResponse(response); // Envía la respuesta al remitente.
 
-                const timestamp = new Date().toLocaleString();
-                const url = sender.tab?.url || '';
-                const platform = getPlatform(url);
+                const timestamp = new Date().toLocaleString(); // Fecha y hora actual.
+                saveLogEntry(platform, timestamp, message.text, response.level); // Guarda el log.
 
-                saveLogEntry(platform, timestamp, message.text, response.level);
-
-                // Lógica de bloqueo para mensajes "Violence" y "Sexism"
+                // Bloquea internet según las reglas definidas.
                 if (response.level === "Violence") {
-                    console.log("Violence detected. Blocking internet...");
-                    blockInternet(); // Bloquea el internet de inmediato
+                    blockInternet();
                 } else if (response.level === "Sexism") {
-                    sexismCount++; // Incrementa el contador de "Sexism"
-                    console.log(`Sexism count: ${sexismCount}`);
+                    sexismCount++;
                     if (sexismCount >= 5) {
-                        console.log("5 instances of Sexism detected. Blocking internet...");
-                        blockInternet(); // Bloquea internet después de 5 mensajes
+                        blockInternet();
                     }
                 }
 
-                // Notificaciones para el usuario
+                // Genera una notificación para el usuario.
                 const icon = response.level === "Violence"
                     ? '../icons/icon2_Violence.png'
                     : '../icons/icon3_Advertence.png';
 
                 const notificationMessage = response.level === "Violence"
-                    ? `The message: "${truncateText(message.text, 20)}" has an aggressiveness level of: "${response.level}". The message has a high degree of violence.`
-                    : `The message: "${truncateText(message.text, 20)}" has an aggressiveness level of: "${response.level}", please watch your words.`;
+                    ? `The message: "${truncateText(message.text, 20)}" has a high level of violence.`
+                    : `The message: "${truncateText(message.text, 20)}" contains sexist language.`;
 
                 chrome.notifications.create({
                     type: 'basic',
@@ -223,31 +222,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true; 
     }
 });
-// Llamar a las funciones para generar el ID y obtener la dirección MAC al instalarse la extensión
+
+// Cuando la extensión se instala, configura valores iniciales.
 chrome.runtime.onInstalled.addListener(() => {
     const deviceId = generateUniqueId();
-    chrome.storage.local.set({ deviceId }, () => {
-        //console.log("ID único generado al instalar la extensión:", deviceId);
-    });
-    // Generar clave de cifrado única
-    const encryptionKey = generateEncryptionKey();
-    chrome.storage.local.set({ encryptionKey }, () => {
-        //console.log("Clave de cifrado generada y almacenada:", encryptionKey);
-    });
+    chrome.storage.local.set({ deviceId });
 
-    // Enviar deviceId y encryptionKey al servidor
+    const encryptionKey = generateEncryptionKey();
+    chrome.storage.local.set({ encryptionKey });
+
     sendEncryptionKeyToServer(deviceId, encryptionKey);
 
     getMacAddress();
 });
 
-// Generar una clave de cifrado aleatoria
+// Genera una clave de cifrado aleatoria.
 function generateEncryptionKey() {
-    const key = CryptoJS.lib.WordArray.random(32); // Clave de 256 bits
+    const key = CryptoJS.lib.WordArray.random(32); // Clave de 256 bits.
     return key.toString(CryptoJS.enc.Hex);
 }
 
-// Función para enviar la clave de cifrado al servidor
+// Envía la clave de cifrado al servidor para registro.
 function sendEncryptionKeyToServer(deviceId, encryptionKey) {
     fetch('http://localhost:5000/register-device', {
         method: 'POST',
