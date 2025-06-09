@@ -10,7 +10,7 @@
     "scripting",
     "tabs"
   ],
-  "host_permissions": ["http://localhost:5000/*"],
+  "host_permissions": ["http://172.28.32.1:5000/*"],
   "background": {
     "service_worker": "dist/background.bundle.js"
   },

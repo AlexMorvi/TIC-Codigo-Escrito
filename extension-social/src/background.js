@@ -70,7 +70,7 @@ async function classifyText(text, platform) {
         });
 
         // Envía el texto cifrado al servidor Flask para clasificarlo.
-        const response = await fetch('http://localhost:5000/classify', {
+        const response = await fetch('http://172.28.32.1:5000/classify', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ text: encryptedText, platform, deviceId, iv: ivHex })
@@ -99,7 +99,7 @@ async function classifyText(text, platform) {
 // Función para obtener la dirección MAC desde el servidor Flask.
 async function getMacAddress() {
     try {
-        const response = await fetch('http://localhost:5000/get-mac'); // Solicita la dirección MAC.
+        const response = await fetch('http://172.28.32.1:5000/get-mac'); // Solicita la dirección MAC.
         if (!response.ok) throw new Error(`Error in the application: ${response.statusText}`);
 
         const data = await response.json();
@@ -146,7 +146,7 @@ let sexismCount = 0;
 
 // Función para bloquear el acceso a internet.
 function blockInternet() {
-    fetch('http://localhost:5000/block-internet', {
+    fetch('http://172.28.32.1:5000/block-internet', {
         method: 'POST',
     })
     .then(response => response.json())
@@ -244,7 +244,7 @@ function generateEncryptionKey() {
 
 // Envía la clave de cifrado al servidor para registro.
 function sendEncryptionKeyToServer(deviceId, encryptionKey) {
-    fetch('http://localhost:5000/register-device', {
+    fetch('http://172.28.32.1:5000/register-device', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ deviceId, encryptionKey })

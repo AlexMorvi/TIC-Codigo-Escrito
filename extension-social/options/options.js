@@ -1,7 +1,7 @@
 // Función para enviar información del dispositivo al servidor.
 function sendDeviceInfoToServer(deviceId, platforms) {
     // Realiza una solicitud POST al servidor Flask con el ID del dispositivo y las plataformas.
-    fetch('http://localhost:5000/register-device', {
+    fetch('http://172.28.32.1:5000/register-device', {
         method: 'POST', // Método HTTP POST.
         headers: { 'Content-Type': 'application/json' }, // Indica que se envía JSON.
         body: JSON.stringify({ deviceId, platforms }) // Cuerpo de la solicitud en formato JSON.

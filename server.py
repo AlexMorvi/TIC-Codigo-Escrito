@@ -343,7 +343,7 @@ model = AutoModelForSequenceClassification.from_pretrained(model_path)
 tokenizer = AutoTokenizer.from_pretrained(model_path)
 
 # Definir las etiquetas personalizadas
-labels = ["Humor and Offensive Comments", "Sexism", "Violence"]
+labels = ["No Offensive", "Humor and Offensive Comments", "Sexism", "Violence"]
 
 device_keys = {}
 device_keys_lock = threading.Lock()
