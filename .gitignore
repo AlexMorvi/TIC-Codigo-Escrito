@@ -1,7 +1,16 @@
 extension-social/modelo_local/*
 extension-social/modelo_local/
+modelo_local/
 extension-social/node_modules/
 extension-social/node_modules/*
+extension-social/dist/
+.venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+logs.db
+scripts/firewall_actions.log
+*.log
 extension-social.rar
 Aplicacion.rar
 extension-social.crx

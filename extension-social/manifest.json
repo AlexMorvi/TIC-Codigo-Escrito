@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Aggressiveness Classifier",
+  "name": "Entorno Digital Seguro",
   "version": "1.0",
-  "description": "Detects levels of gender violence in social networks",
+  "description": "Detecta y mitiga contenido abusivo en plataformas educativas",
   "permissions": [
     "storage",
     "notifications",
@@ -10,7 +10,10 @@
     "scripting",
     "tabs"
   ],
-  "host_permissions": ["http://172.28.32.1:5000/*"],
+  "host_permissions": [
+    "http://localhost:5000/*",
+    "http://127.0.0.1:5000/*"
+  ],
   "background": {
     "service_worker": "dist/background.bundle.js"
   },
@@ -24,18 +27,13 @@
   "content_scripts": [
     {
       "matches": [
-        "*://*.facebook.com/*",
-        "*://*.twitter.com/*",
-        "*://*.instagram.com/*",
-        "*://*.whatsapp.com/*",
-        "*://*.linkedin.com/*",
-        "*://*.tiktok.com/*",
-        "*://*.telegram.org/*",
-        "*://*.messenger.com/*",
-        "*://*.x.com/*",
-        "*://*.outlook.com/*",
-        "*://outlook.office.com/*",
-        "*://outlook.office365.com/*"
+        "*://*.epn.edu.ec/*",
+        "*://moodle.epn.edu.ec/*",
+        "*://*.moodle.epn.edu.ec/*",
+        "*://teams.microsoft.com/*",
+        "*://meet.google.com/*",
+        "*://classroom.google.com/*",
+        "*://*.zoom.us/*"
         
       ],
       "js": ["dist/contentScript.bundle.js"],

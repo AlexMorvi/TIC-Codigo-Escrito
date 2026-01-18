@@ -2,24 +2,25 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Log of Detected Messages</title>
+    <title>Entorno Digital Seguro - Logs</title>
     <style>
         body {
             font-family: 'Arial', sans-serif;
             max-width: 1200px;
             margin: 0 auto;
             padding: 20px;
-            background-color: #f4f4f4;
-            color: #333;
+            background-color: #FFFFFF;
+            color: #16243E;
         }
         .container {
-            background-color: white;
+            background-color: #FFFFFF;
             border-radius: 8px;
             box-shadow: 0 4px 6px rgba(0,0,0,0.1);
             padding: 20px;
+            border: 2px solid #16243E;
         }
         h1 {
-            color: #2196f3;
+            color: #16243E;
             text-align: center;
             margin-bottom: 20px;
         }
@@ -29,7 +30,7 @@
             margin-bottom: 15px;
         }
         .btn {
-            background-color: #2196f3;
+            background-color: #16243E;
             color: white;
             border: none;
             padding: 10px 15px;
@@ -38,13 +39,7 @@
             transition: background-color 0.3s ease;
         }
         .btn:hover {
-            background-color: #1976d2;
-        }
-        .btn-danger {
-            background-color: #f44336;
-        }
-        .btn-danger:hover {
-            background-color: #d32f2f;
+            background-color: #0f1a2e;
         }
         table {
             width: 100%;
@@ -52,38 +47,35 @@
             margin-top: 15px;
         }
         th, td {
-            border: 1px solid #ddd;
+            border: 1px solid #16243E;
             padding: 12px;
             text-align: left;
         }
         th {
-            background-color: #f2f2f2;
+            background-color: #F7F3CE;
             font-weight: bold;
-            color: #2196f3;
+            color: #16243E;
         }
         tbody tr:nth-child(even) {
-            background-color: #f9f9f9;
+            background-color: #F7F3CE;
         }
         tbody tr:hover {
-            background-color: #f1f1f1;
+            background-color: #F7F3CE;
         }
         #noLogs {
             text-align: center;
-            color: #666;
+            color: #16243E;
             padding: 20px;
         }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>Log of Detected Messages</h1>
+        <h1>Logs de mensajes detectados</h1>
         
         <div class="actions">
             <button id="downloadExcel" class="btn">
-                📥 Download Excel
-            </button>
-            <button id="clearLogs" class="btn btn-danger">
-                🗑️ Clear Logs
+                📥 Descargar Excel
             </button>
         </div>
 
@@ -94,12 +86,12 @@
                     <th>Platform</th>
                     <th>Time</th>
                     <th>Message</th>
-                    <th>Level of Aggressiveness</th>
+                    <th>Nivel de agresividad</th>
                 </tr>
             </thead>
             <tbody id="logTable">
                 <tr id="noLogs">
-                    <td colspan="5">No message logs detected</td>
+                    <td colspan="5">No hay registros de mensajes</td>
                 </tr>
             </tbody>
         </table>

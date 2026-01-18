@@ -1,7 +1,7 @@
 // Función para enviar información del dispositivo al servidor.
 function sendDeviceInfoToServer(deviceId, platforms) {
     // Realiza una solicitud POST al servidor Flask con el ID del dispositivo y las plataformas.
-    fetch('http://172.28.32.1:5000/register-device', {
+    fetch('http://localhost:5000/register-device', {
         method: 'POST', // Método HTTP POST.
         headers: { 'Content-Type': 'application/json' }, // Indica que se envía JSON.
         body: JSON.stringify({ deviceId, platforms }) // Cuerpo de la solicitud en formato JSON.
@@ -56,7 +56,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Agrega un evento de clic a la fila para interactuar con el mensaje.
             row.addEventListener('click', () => {
-                classifyMessage(log.message, log.platform); // Clasifica el mensaje seleccionado.
+                const message = (log.message || '').trim();
+                if (message.length > 0) {
+                    alert(message);
+                }
             });
         });
     }
@@ -86,15 +89,6 @@ document.addEventListener('DOMContentLoaded', () => {
         sendDeviceInfoToServer(deviceId, platforms);
     });
 
-    // Botón para borrar todos los logs.
-    document.getElementById('clearLogs').addEventListener('click', () => {
-        // Limpia los logs en el almacenamiento local.
-        chrome.storage.local.set({ logs: [] }, () => {
-            renderLogs([]); // Limpia la tabla de logs.
-            console.log("All records have been deleted."); // Mensaje en la consola.
-        });
-    });
-
     // Botón para exportar los logs a un archivo Excel.
     document.getElementById('downloadExcel').addEventListener('click', () => {
         // Obtiene los logs almacenados.
@@ -102,10 +96,10 @@ document.addEventListener('DOMContentLoaded', () => {
             // Convierte los logs en un formato compatible con Excel.
             const data = result.logs.map(log => ({
                 'ID': log.deviceId || "Unknown",
-                'Platform': log.platform,
-                'Time': log.timestamp,
-                'Message': log.message,
-                'Level of Aggressiveness': log.aggressionLevel
+                'Plataforma': log.platform,
+                'Fecha y hora': log.timestamp,
+                'Mensaje': log.message,
+                'Nivel de agresividad': log.aggressionLevel
             }));
 
             // Utiliza la biblioteca XLSX para generar un archivo Excel.

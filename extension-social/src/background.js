@@ -4,6 +4,12 @@ import CryptoJS from "crypto-js";
 // Variable para almacenar si la extensión está habilitada o deshabilitada.
 let isExtensionEnabled = true;
 
+// Sincronizar estado inicial con almacenamiento local.
+chrome.storage.local.get(["extensionEnabled"], (result) => {
+    isExtensionEnabled = result.extensionEnabled !== false;
+    updateContentScriptState();
+});
+
 // Función para guardar entradas de registro (logs) en el almacenamiento local.
 function saveLogEntry(platform, timestamp, message, aggressionLevel) {
     // Obtiene información almacenada como el deviceId y macAddress.
@@ -34,7 +40,11 @@ function updateContentScriptState() {
     chrome.tabs.query({}, (tabs) => 
         // Envía un mensaje a cada pestaña informando si la extensión está habilitada o no.
         tabs.forEach((tab) => 
-            chrome.tabs.sendMessage(tab.id, { type: 'updateState', enabled: isExtensionEnabled })
+            chrome.tabs.sendMessage(tab.id, { type: 'updateState', enabled: isExtensionEnabled }, () => {
+                if (chrome.runtime.lastError) {
+                    return;
+                }
+            })
         )
     );
 }
@@ -70,7 +80,7 @@ async function classifyText(text, platform) {
         });
 
         // Envía el texto cifrado al servidor Flask para clasificarlo.
-        const response = await fetch('http://172.28.32.1:5000/classify', {
+        const response = await fetch('http://localhost:5000/classify', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ text: encryptedText, platform, deviceId, iv: ivHex })
@@ -96,10 +106,26 @@ async function classifyText(text, platform) {
     }
 }
 
+// Función para desbloquear el acceso a internet.
+async function unblockInternet(deviceId, reason = "Desbloqueo manual") {
+    const response = await fetch('http://localhost:5000/unblock-internet', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deviceId, reason })
+    });
+
+    if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`HTTP error! status: ${response.status}, cuerpo: ${errorText}`);
+    }
+
+    return response.json();
+}
+
 // Función para obtener la dirección MAC desde el servidor Flask.
 async function getMacAddress() {
     try {
-        const response = await fetch('http://172.28.32.1:5000/get-mac'); // Solicita la dirección MAC.
+        const response = await fetch('http://localhost:5000/get-mac'); // Solicita la dirección MAC.
         if (!response.ok) throw new Error(`Error in the application: ${response.statusText}`);
 
         const data = await response.json();
@@ -125,16 +151,12 @@ const generateUniqueId = () =>
 // Función para identificar la plataforma según la URL del navegador.
 const getPlatform = (url) => {
     const platforms = {
-        'whatsapp.com': 'WhatsApp',
-        'facebook.com': 'Facebook',
-        'twitter.com': 'Twitter',
-        'x.com': 'Twitter',
-        'linkedin.com': 'LinkedIn',
-        'telegram.org': 'Telegram',
-        'tiktok.com': 'TikTok',
-        'outlook.com': 'Outlook',
-        'outlook.office.com': 'Outlook',
-        'outlook.office365.com': 'Outlook',
+        'epn.edu.ec': 'EPN',
+        'moodle': 'Moodle',
+        'teams.microsoft.com': 'Microsoft Teams',
+        'meet.google.com': 'Google Meet',
+        'classroom.google.com': 'Google Classroom',
+        'zoom.us': 'Zoom',
     };
 
     // Busca la plataforma en el objeto platforms comparando la URL.
@@ -145,16 +167,53 @@ const getPlatform = (url) => {
 let sexismCount = 0;
 
 // Función para bloquear el acceso a internet.
-function blockInternet() {
-    fetch('http://172.28.32.1:5000/block-internet', {
-        method: 'POST',
-    })
-    .then(response => response.json())
-    .then(data => {
-        console.log(data.status); // "Internet blocked"
-    })
-    .catch(error => {
-        console.error("Error blocking internet:", error);
+function blockInternet(reason = "Contenido violento detectado", countdownSeconds = 6) {
+    chrome.storage.local.get(["deviceId"], (result) => {
+        const deviceId = result.deviceId || "Unknown";
+
+        // Mostrar alerta en la pestaña activa antes de bloquear.
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+            const activeTab = tabs?.[0];
+            if (!activeTab?.id) return;
+            chrome.tabs.sendMessage(
+                activeTab.id,
+                {
+                    type: 'showBlockAlert',
+                    reason,
+                    seconds: countdownSeconds
+                },
+                () => {
+                    if (chrome.runtime.lastError) {
+                        return;
+                    }
+                }
+            );
+        });
+
+        // Espera a que termine el conteo antes de bloquear.
+        setTimeout(() => {
+            fetch('http://localhost:5000/block-internet', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ deviceId, reason })
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log("Internet blocking:", data.status);
+                chrome.storage.local.set({ internetBlocked: true });
+
+                // Notificar al usuario
+                chrome.notifications.create({
+                    type: 'basic',
+                    iconUrl: '../icons/icon2_Violence.png',
+                    title: 'Internet Bloqueado',
+                    message: `Acceso a internet bloqueado. Razón: ${reason}`
+                });
+            })
+            .catch(error => {
+                console.error("Error blocking internet:", error);
+            });
+        }, Math.max(0, countdownSeconds) * 1000);
     });
 }
 
@@ -178,6 +237,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         chrome.storage.local.set({ extensionEnabled: isExtensionEnabled });
         console.log(`The extension is ${isExtensionEnabled ? "ON" : "OFF"}`);
         updateContentScriptState(); // Notifica a los content scripts.
+    } else if (message.type === "unblockInternet") {
+        const password = message.password || "";
+        if (password !== "P@ssw0rd") {
+            sendResponse({ success: false, error: "Contraseña incorrecta." });
+            return true;
+        }
+
+        chrome.storage.local.get(["deviceId"], (result) => {
+            const deviceId = result.deviceId || "Unknown";
+            unblockInternet(deviceId, "Desbloqueo autorizado desde extensión")
+                .then(() => {
+                    chrome.storage.local.set({ internetBlocked: false });
+                    sendResponse({ success: true });
+                })
+                .catch((error) => {
+                    console.error("Error unblocking internet:", error);
+                    sendResponse({ success: false, error: "No se pudo desbloquear." });
+                });
+        });
+        return true;
     } else if (message.type === "classifyText" && isExtensionEnabled) {
         const platform = getPlatform(sender.tab?.url || ''); // Detecta la plataforma.
         classifyText(message.text, platform).then((response) => {
@@ -189,27 +268,36 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
                 // Bloquea internet según las reglas definidas.
                 if (response.level === "Violence") {
-                    blockInternet();
+                    blockInternet("Contenido violento detectado en el mensaje");
                 } else if (response.level === "Sexism") {
                     sexismCount++;
                     if (sexismCount >= 5) {
-                        blockInternet();
+                        blockInternet(`Detectados ${sexismCount} mensajes sexistas`);
+                        sexismCount = 0; // Reiniciar contador después de bloquear
                     }
                 }
 
                 // Genera una notificación para el usuario.
-                const icon = response.level === "Violence"
+                const level = response.level;
+                const icon = level === "Violence"
                     ? '../icons/icon2_Violence.png'
                     : '../icons/icon3_Advertence.png';
 
-                const notificationMessage = response.level === "Violence"
-                    ? `The message: "${truncateText(message.text, 20)}" has a high level of violence.`
-                    : `The message: "${truncateText(message.text, 20)}" contains sexist language.`;
+                let notificationMessage = `Mensaje: "${truncateText(message.text, 20)}".`;
+                if (level === "No Offensive") {
+                    notificationMessage = `No se detectó contenido abusivo en: "${truncateText(message.text, 20)}".`;
+                } else if (level === "Humor and Offensive Comments") {
+                    notificationMessage = `Se detectó humor ofensivo en: "${truncateText(message.text, 20)}".`;
+                } else if (level === "Sexism") {
+                    notificationMessage = `Se detectó lenguaje sexista en: "${truncateText(message.text, 20)}".`;
+                } else if (level === "Violence") {
+                    notificationMessage = `Se detectó contenido violento en: "${truncateText(message.text, 20)}".`;
+                }
 
                 chrome.notifications.create({
                     type: 'basic',
                     iconUrl: icon,
-                    title: 'Message Classification',
+                    title: 'Entorno Digital Seguro',
                     message: notificationMessage
                 });
             } else {
@@ -244,7 +332,7 @@ function generateEncryptionKey() {
 
 // Envía la clave de cifrado al servidor para registro.
 function sendEncryptionKeyToServer(deviceId, encryptionKey) {
-    fetch('http://172.28.32.1:5000/register-device', {
+    fetch('http://localhost:5000/register-device', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ deviceId, encryptionKey })
