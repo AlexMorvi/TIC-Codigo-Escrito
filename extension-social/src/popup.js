@@ -1,37 +1,73 @@
 // Espera a que el DOM esté completamente cargado para ejecutar el código.
 document.addEventListener("DOMContentLoaded", () => {
-  // Obtiene el elemento del interruptor (toggle) del HTML por su ID.
-  const toggleSwitch = document.getElementById("toggle-switch");
   // Obtiene el elemento del texto de estado del HTML por su ID.
   const statusText = document.getElementById("status");
+  const unlockSection = document.getElementById("unlock-section");
+  const unlockPassword = document.getElementById("unlock-password");
+  const unlockButton = document.getElementById("unlock-button");
+  const unlockStatus = document.getElementById("unlock-status");
+  const openLogsButton = document.getElementById("open-logs");
 
   // Función para actualizar el texto de estado del popup y guardar el estado en el almacenamiento local.
-  function updateStatusText(isEnabled) {
-    // Cambia el texto según si la extensión está habilitada o deshabilitada.
-    statusText.textContent = isEnabled
-      ? "The extension is ON" // Texto mostrado si la extensión está habilitada.
-      : "The extension is OFF"; // Texto mostrado si la extensión está deshabilitada.
-    // Guarda el estado de la extensión (ON/OFF) en el almacenamiento local.
-    chrome.storage.local.set({ extensionEnabled: isEnabled });
+  function updateStatusText() {
+    statusText.textContent = "Protección activa";
   }
 
-  // Añade un listener al interruptor para detectar cambios de estado (activado/desactivado).
-  toggleSwitch.addEventListener("change", () => {
-    // Determina si el interruptor está activado o desactivado.
-    const isEnabled = toggleSwitch.checked;
-    // Actualiza el texto de estado y guarda el nuevo estado.
-    updateStatusText(isEnabled);
-    // Envía un mensaje al background.js para informar del cambio de estado.
-    chrome.runtime.sendMessage({ type: "toggleExtension", enabled: isEnabled });
+
+  function updateUnlockVisibility(isBlocked) {
+    unlockSection.style.display = isBlocked ? "block" : "none";
+    if (!isBlocked) {
+      unlockPassword.value = "";
+      unlockStatus.textContent = "";
+    }
+  }
+
+  // Obtiene el estado actual del bloqueo al cargar el popup.
+  chrome.storage.local.get(["internetBlocked"], (result) => {
+    updateStatusText();
+    updateUnlockVisibility(result.internetBlocked === true);
   });
 
-  // Obtiene el estado actual de la extensión desde el almacenamiento local al cargar el popup.
-  chrome.storage.local.get(["extensionEnabled"], (result) => {
-    // Si no está definido, por defecto la extensión estará habilitada.
-    const isEnabled = result.extensionEnabled !== false;
-    // Establece el estado inicial del interruptor (marcado o no).
-    toggleSwitch.checked = isEnabled;
-    // Actualiza el texto de estado para reflejar el estado actual de la extensión.
-    updateStatusText(isEnabled);
+  chrome.storage.onChanged.addListener((changes) => {
+    if (changes.internetBlocked) {
+      updateUnlockVisibility(changes.internetBlocked.newValue === true);
+    }
+  });
+
+  unlockButton.addEventListener("click", () => {
+    const password = unlockPassword.value.trim();
+    if (!password) {
+      unlockStatus.textContent = "Ingresa la contraseña.";
+      unlockStatus.style.color = "#B71C1C";
+      return;
+    }
+
+    unlockButton.disabled = true;
+    unlockStatus.textContent = "Desbloqueando...";
+    unlockStatus.style.color = "#666";
+
+    chrome.runtime.sendMessage({ type: "unblockInternet", password }, (response) => {
+      unlockButton.disabled = false;
+      if (chrome.runtime.lastError) {
+        unlockStatus.textContent = "Error de comunicación con la extensión.";
+        unlockStatus.style.color = "#B71C1C";
+        return;
+      }
+
+      if (response?.success) {
+        unlockStatus.textContent = "Internet desbloqueado correctamente.";
+        unlockStatus.style.color = "#2E7D32";
+        unlockPassword.value = "";
+        updateUnlockVisibility(false);
+      } else {
+        unlockStatus.textContent = response?.error || "Contraseña incorrecta.";
+        unlockStatus.style.color = "#B71C1C";
+      }
+    });
+  });
+
+  openLogsButton.addEventListener("click", () => {
+    const url = chrome.runtime.getURL("options/options.html");
+    chrome.tabs.create({ url });
   });
 });

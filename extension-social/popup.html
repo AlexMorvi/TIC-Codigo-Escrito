@@ -2,102 +2,135 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <title>Message Sorter</title>
+    <title>Entorno Digital Seguro</title>
     <style>
       body {
         font-family: 'Arial', sans-serif;
         width: 300px;
         margin: 0;
         padding: 15px;
-        background-color: #f4f4f4;
-        color: #333;
+        background-color: #FFFFFF;
+        color: #16243E;
         text-align: center;
       }
 
       .container {
-        background-color: white;
+        background-color: #FFFFFF;
         border-radius: 10px;
         box-shadow: 0 4px 6px rgba(0,0,0,0.1);
         padding: 20px;
+        border: 2px solid #16243E;
       }
 
       h1 {
-        color: #2196f3;
+        color: #16243E;
         margin-bottom: 10px;
         font-size: 1.4em;
       }
 
       .description {
         font-size: 0.9em;
-        color: #666;
+        color: #16243E;
         margin-bottom: 15px;
         line-height: 1.4;
-      }
-
-      .switch {
-        position: relative;
-        display: inline-block;
-        width: 60px;
-        height: 34px;
-        margin: 15px 0;
-      }
-
-      .switch input {
-        opacity: 0;
-        width: 0;
-        height: 0;
-      }
-
-      .slider {
-        position: absolute;
-        cursor: pointer;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background-color: #ccc;
-        transition: 0.4s;
-        border-radius: 34px;
-      }
-
-      .slider:before {
-        position: absolute;
-        content: "";
-        height: 26px;
-        width: 26px;
-        left: 4px;
-        bottom: 4px;
-        background-color: white;
-        transition: 0.4s;
-        border-radius: 50%;
-      }
-
-      input:checked + .slider {
-        background-color: #2196f3;
-      }
-
-      input:checked + .slider:before {
-        transform: translateX(26px);
       }
 
       #status {
         margin-top: 10px;
         font-weight: bold;
-        color: #2196f3;
+        color: #16243E;
+      }
+
+      .unlock {
+        margin-top: 18px;
+        text-align: left;
+      }
+
+      .unlock label {
+        font-size: 0.85em;
+        color: #16243E;
+        display: block;
+        margin-bottom: 6px;
+      }
+
+      .unlock input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 8px 10px;
+        border: 1px solid #16243E;
+        border-radius: 6px;
+        font-size: 0.9em;
+        margin-bottom: 8px;
+        background: #FFFFFF;
+        color: #16243E;
+      }
+
+      .unlock button {
+        width: 100%;
+        padding: 10px;
+        border: none;
+        border-radius: 6px;
+        background: #E11F1C;
+        color: #fff;
+        font-weight: bold;
+        cursor: pointer;
+      }
+
+      .unlock button:disabled {
+        background: #9e9e9e;
+        cursor: not-allowed;
+      }
+
+      #unlock-status {
+        margin-top: 8px;
+        font-size: 0.85em;
+      }
+
+      .logs {
+        margin-top: 16px;
+        text-align: left;
+      }
+
+      .logs h2 {
+        font-size: 0.95em;
+        color: #16243E;
+        margin: 0 0 8px 0;
+      }
+
+      .logs-link {
+        margin-top: 10px;
+      }
+
+      .logs-link button {
+        background: #16243E;
+        color: #FFFFFF;
+        border: none;
+        padding: 6px 10px;
+        border-radius: 6px;
+        font-weight: 600;
+        cursor: pointer;
       }
     </style>
   </head>
   <body>
     <div class="container">
-      <h1>Violent Message Classifier</h1>
-      <p class="description">This extension detects and warns about content with aggressive, sexist or violent language in your social networks.</p>
+      <h1>Entorno Digital Seguro</h1>
+      <p class="description">Esta extensión detecta y advierte sobre lenguaje agresivo, sexista o violento en plataformas educativas.</p>
       
-      <label class="switch">
-        <input type="checkbox" id="toggle-switch" />
-        <span class="slider"></span>
-      </label>
-      
-      <div id="status">The extension is ON</div>
+      <div id="status">Protección activa</div>
+
+      <div id="unlock-section" class="unlock" style="display: none;">
+        <label for="unlock-password">Desbloquear internet (requiere contraseña)</label>
+        <input id="unlock-password" type="password" placeholder="Contraseña" />
+        <button id="unlock-button">Desbloquear conexión</button>
+        <div id="unlock-status"></div>
+      </div>
+
+      <div class="logs">
+        <div class="logs-link">
+          <button id="open-logs">Logs</button>
+        </div>
+      </div>
     </div>
     
     <script src="dist/popup.bundle.js"></script>
