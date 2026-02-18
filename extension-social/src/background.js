@@ -53,15 +53,41 @@ function updateContentScriptState() {
 const truncateText = (text, maxLength = 20) => 
     text.length > maxLength ? text.substring(0, maxLength) + "..." : text;
 
+function getFromStorage(keys) {
+    return new Promise((resolve) => {
+        chrome.storage.local.get(keys, (result) => resolve(result));
+    });
+}
+
+async function ensureDeviceRegistration() {
+    const stored = await getFromStorage(["deviceId", "encryptionKey"]);
+
+    let deviceId = stored.deviceId;
+    let encryptionKeyHex = stored.encryptionKey;
+    let shouldRegister = false;
+
+    if (!deviceId) {
+        deviceId = generateUniqueId();
+        shouldRegister = true;
+    }
+
+    if (!encryptionKeyHex || typeof encryptionKeyHex !== "string" || encryptionKeyHex.length !== 64) {
+        encryptionKeyHex = generateEncryptionKey();
+        shouldRegister = true;
+    }
+
+    if (shouldRegister) {
+        chrome.storage.local.set({ deviceId, encryptionKey: encryptionKeyHex });
+        await sendEncryptionKeyToServer(deviceId, encryptionKeyHex);
+    }
+
+    return { deviceId, encryptionKeyHex };
+}
+
 // Función para clasificar texto enviándolo al servidor Flask.
 async function classifyText(text, platform) {
     try {
-        // Obtiene la clave de cifrado desde el almacenamiento local.
-        const encryptionKeyHex = await new Promise((resolve) => {
-            chrome.storage.local.get(["encryptionKey"], (result) => {
-                resolve(result.encryptionKey);
-            });
-        });
+        const { deviceId, encryptionKeyHex } = await ensureDeviceRegistration();
 
         // Convierte la clave de cifrado a un formato hexadecimal.
         const encryptionKey = CryptoJS.enc.Hex.parse(encryptionKeyHex);
@@ -71,13 +97,6 @@ async function classifyText(text, platform) {
         const encrypted = CryptoJS.AES.encrypt(text, encryptionKey, { iv: iv });
         const encryptedText = encrypted.ciphertext.toString(CryptoJS.enc.Hex); // Texto cifrado.
         const ivHex = iv.toString(CryptoJS.enc.Hex); // IV en formato hexadecimal.
-
-        // Obtiene el deviceId desde el almacenamiento local.
-        const deviceId = await new Promise((resolve) => {
-            chrome.storage.local.get(["deviceId"], (result) => {
-                resolve(result.deviceId || "Unknown");
-            });
-        });
 
         // Envía el texto cifrado al servidor Flask para clasificarlo.
         const response = await fetch('http://localhost:5000/classify', {
@@ -106,20 +125,52 @@ async function classifyText(text, platform) {
     }
 }
 
-// Función para desbloquear el acceso a internet.
-async function unblockInternet(deviceId, reason = "Desbloqueo manual") {
-    const response = await fetch('http://localhost:5000/unblock-internet', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ deviceId, reason })
-    });
+// ID base para reglas de bloqueo dinámicas. Cada dominio bloqueado recibe un ID único >= BLOCK_RULE_BASE.
+const BLOCK_RULE_BASE = 2000;
 
-    if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`HTTP error! status: ${response.status}, cuerpo: ${errorText}`);
+// Extrae el dominio base de una URL
+function extractBaseDomain(url) {
+    try {
+        const hostname = new URL(url).hostname.toLowerCase();
+        return hostname.replace(/^www\./, '');
+    } catch (_) {
+        return '';
     }
+}
 
-    return response.json();
+// Función para desbloquear TODOS los sitios bloqueados.
+async function unblockInternet(deviceId, reason = "Desbloqueo manual") {
+    return new Promise((resolve, reject) => {
+        chrome.storage.local.get(["blockedRules"], (result) => {
+            const blockedRules = result.blockedRules || [];
+            const ruleIds = blockedRules.map(r => r.ruleId);
+            const domains = blockedRules.map(r => r.domain);
+
+            if (ruleIds.length === 0) {
+                chrome.storage.local.set({ internetBlocked: false, blockedRules: [] });
+                return resolve({ status: 'Nothing to unblock' });
+            }
+
+            chrome.declarativeNetRequest.updateDynamicRules(
+                { removeRuleIds: ruleIds },
+                () => {
+                    if (chrome.runtime.lastError) {
+                        return reject(new Error(chrome.runtime.lastError.message));
+                    }
+                    console.log(`Dominios desbloqueados en Chrome: ${domains.join(', ')}`);
+                    chrome.storage.local.set({ internetBlocked: false, blockedRules: [] });
+                    fetch('http://localhost:5000/unblock-internet', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ deviceId, reason, domain: domains.join(', ') })
+                    }).catch(err => console.warn("No se pudo registrar el desbloqueo en el servidor:", err));
+                    // Re-habilitar clasificación en todos los content scripts
+                    updateContentScriptState();
+                    resolve({ status: 'Sites unblocked', domains });
+                }
+            );
+        });
+    });
 }
 
 // Función para obtener la dirección MAC desde el servidor Flask.
@@ -154,6 +205,7 @@ const getPlatform = (url) => {
         'epn.edu.ec': 'EPN',
         'moodle': 'Moodle',
         'teams.microsoft.com': 'Microsoft Teams',
+        'teams.cloud.microsoft': 'Microsoft Teams',
         'meet.google.com': 'Google Meet',
         'classroom.google.com': 'Google Classroom',
         'zoom.us': 'Zoom',
@@ -164,12 +216,28 @@ const getPlatform = (url) => {
 };
 
 // Variable para contar los mensajes sexistas detectados.
+// Se persiste en storage para sobrevivir reinicios del service worker MV3.
 let sexismCount = 0;
+chrome.storage.local.get(["sexismCount"], (r) => { sexismCount = r.sexismCount || 0; });
 
-// Función para bloquear el acceso a internet.
-function blockInternet(reason = "Contenido violento detectado", countdownSeconds = 6) {
-    chrome.storage.local.get(["deviceId"], (result) => {
+// Función para bloquear el sitio donde se cometió la infracción usando declarativeNetRequest.
+// Soporta múltiples dominios bloqueados simultáneamente.
+function blockInternet(reason = "Contenido violento detectado", countdownSeconds = 6, tabUrl = "") {
+    chrome.storage.local.get(["deviceId", "blockedRules"], (result) => {
         const deviceId = result.deviceId || "Unknown";
+        const domain = extractBaseDomain(tabUrl);
+        if (!domain) {
+            console.error("No se pudo extraer el dominio para bloquear:", tabUrl);
+            return;
+        }
+
+        const blockedRules = result.blockedRules || [];
+
+        // Si el dominio ya está bloqueado, no hacer nada
+        if (blockedRules.some(r => r.domain === domain)) {
+            console.log(`Dominio ya bloqueado: ${domain}`);
+            return;
+        }
 
         // Mostrar alerta en la pestaña activa antes de bloquear.
         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
@@ -177,41 +245,72 @@ function blockInternet(reason = "Contenido violento detectado", countdownSeconds
             if (!activeTab?.id) return;
             chrome.tabs.sendMessage(
                 activeTab.id,
-                {
-                    type: 'showBlockAlert',
-                    reason,
-                    seconds: countdownSeconds
-                },
-                () => {
-                    if (chrome.runtime.lastError) {
-                        return;
-                    }
-                }
+                { type: 'showBlockAlert', reason, seconds: countdownSeconds },
+                () => { if (chrome.runtime.lastError) { return; } }
             );
         });
 
         // Espera a que termine el conteo antes de bloquear.
         setTimeout(() => {
-            fetch('http://localhost:5000/block-internet', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ deviceId, reason })
-            })
-            .then(response => response.json())
-            .then(data => {
-                console.log("Internet blocking:", data.status);
-                chrome.storage.local.set({ internetBlocked: true });
+            // Asignar un ID único a esta regla
+            const usedIds = blockedRules.map(r => r.ruleId);
+            let newRuleId = BLOCK_RULE_BASE;
+            while (usedIds.includes(newRuleId)) newRuleId++;
+
+            chrome.declarativeNetRequest.updateDynamicRules({
+                addRules: [{
+                    id: newRuleId,
+                    priority: 1,
+                    action: { type: 'block' },
+                    condition: {
+                        urlFilter: `||${domain}^`,
+                        resourceTypes: ['main_frame', 'sub_frame']
+                    }
+                }]
+            }, () => {
+                if (chrome.runtime.lastError) {
+                    console.error("Error al agregar regla de bloqueo:", chrome.runtime.lastError);
+                    return;
+                }
+
+                // Acumular el nuevo dominio bloqueado
+                const updatedRules = [...blockedRules, { domain, ruleId: newRuleId }];
+                chrome.storage.local.set({ internetBlocked: true, blockedRules: updatedRules });
+                console.log(`Dominio bloqueado en Chrome: ${domain} (ruleId=${newRuleId}). Total bloqueados: ${updatedRules.length}`);
+
+                // Redirigir TODOS los tabs abiertos del dominio infractor a about:blank.
+                // IMPORTANTE: usar extracción de hostname para no redirigir tabs cuyos parámetros
+                // de query string contengan accidentalmente el dominio bloqueado (ej. OAuth redirects).
+                chrome.tabs.query({}, (tabs) => {
+                    tabs.forEach((tab) => {
+                        if (!tab.url) return;
+                        try {
+                            const tabHostname = new URL(tab.url).hostname.toLowerCase();
+                            if (tabHostname === domain || tabHostname.endsWith('.' + domain)) {
+                                chrome.tabs.update(tab.id, { url: 'about:blank' });
+                            }
+                        } catch (_) {}
+                    });
+                });
 
                 // Notificar al usuario
                 chrome.notifications.create({
                     type: 'basic',
                     iconUrl: '../icons/icon2_Violence.png',
-                    title: 'Internet Bloqueado',
-                    message: `Acceso a internet bloqueado. Razón: ${reason}`
+                    title: 'Sitio Bloqueado',
+                    message: `Acceso a '${domain}' bloqueado. Razón: ${reason}`
                 });
-            })
-            .catch(error => {
-                console.error("Error blocking internet:", error);
+
+                // Re-enviar estado 'habilitado' a todos los content scripts de otras plataformas
+                // para que sigan clasificando normalmente pese al bloqueo activo.
+                updateContentScriptState();
+
+                // Registrar en el servidor solo para auditoría
+                fetch('http://localhost:5000/block-internet', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ deviceId, reason, domain })
+                }).catch(err => console.warn("No se pudo registrar el bloqueo en el servidor:", err));
             });
         }, Math.max(0, countdownSeconds) * 1000);
     });
@@ -248,11 +347,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             const deviceId = result.deviceId || "Unknown";
             unblockInternet(deviceId, "Desbloqueo autorizado desde extensión")
                 .then(() => {
-                    chrome.storage.local.set({ internetBlocked: false });
                     sendResponse({ success: true });
                 })
                 .catch((error) => {
-                    console.error("Error unblocking internet:", error);
+                    console.error("Error unblocking site:", error);
                     sendResponse({ success: false, error: "No se pudo desbloquear." });
                 });
         });
@@ -268,12 +366,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
                 // Bloquea internet según las reglas definidas.
                 if (response.level === "Violence") {
-                    blockInternet("Contenido violento detectado en el mensaje");
+                    blockInternet("Contenido violento detectado en el mensaje", 6, sender.tab?.url || "");
                 } else if (response.level === "Sexism") {
                     sexismCount++;
+                    chrome.storage.local.set({ sexismCount }); // Persistir en storage
                     if (sexismCount >= 5) {
-                        blockInternet(`Detectados ${sexismCount} mensajes sexistas`);
-                        sexismCount = 0; // Reiniciar contador después de bloquear
+                        blockInternet(`Detectados ${sexismCount} mensajes sexistas`, 6, sender.tab?.url || "");
+                        sexismCount = 0;
+                        chrome.storage.local.set({ sexismCount }); // Resetear en storage
                     }
                 }
 
@@ -324,6 +424,24 @@ chrome.runtime.onInstalled.addListener(() => {
     getMacAddress();
 });
 
+// Listener de seguridad: intercepta CUALQUIER navegación a un dominio bloqueado
+// aunque venga de caché o service worker. Cubre todos los dominios bloqueados activos.
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+    if (changeInfo.status !== 'loading' || !tab.url) return;
+    chrome.storage.local.get(['internetBlocked', 'blockedRules'], (result) => {
+        if (!result.internetBlocked || !result.blockedRules?.length) return;
+        try {
+            const hostname = new URL(tab.url).hostname.toLowerCase();
+            const isBlocked = result.blockedRules.some(r =>
+                hostname === r.domain || hostname.endsWith('.' + r.domain)
+            );
+            if (isBlocked) {
+                chrome.tabs.update(tabId, { url: 'about:blank' });
+            }
+        } catch (_) {}
+    });
+});
+
 // Genera una clave de cifrado aleatoria.
 function generateEncryptionKey() {
     const key = CryptoJS.lib.WordArray.random(32); // Clave de 256 bits.
@@ -332,7 +450,7 @@ function generateEncryptionKey() {
 
 // Envía la clave de cifrado al servidor para registro.
 function sendEncryptionKeyToServer(deviceId, encryptionKey) {
-    fetch('http://localhost:5000/register-device', {
+    return fetch('http://localhost:5000/register-device', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ deviceId, encryptionKey })
@@ -345,8 +463,10 @@ function sendEncryptionKeyToServer(deviceId, encryptionKey) {
     })
     .then(data => {
         console.log('Encryption key successfully sent to the server:', data);
+        return data;
     })
     .catch(error => {
         console.error('Error sending encryption key to server:', error);
+        throw error;
     });
 }

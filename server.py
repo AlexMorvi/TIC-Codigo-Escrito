@@ -10,7 +10,6 @@ import sqlite3
 from datetime import datetime
 import hashlib
 import os
-import subprocess 
 import json
 
 
@@ -198,87 +197,57 @@ def ensure_model_loaded() -> None:
         tokenizer.save_pretrained(model_path)
         print(f"Tokenizer bootstrap OK: '{tokenizer_model}' guardado en '{model_path}'.")
 
-# Definir las etiquetas personalizadas
+# Definir etiquetas de respaldo (se usa id2label del modelo cuando existe)
 labels = ["No Offensive", "Humor and Offensive Comments", "Sexism", "Violence"]
+
+
+def resolve_label(index: int) -> str:
+    if model is not None and getattr(model, "config", None) is not None:
+        id2label = getattr(model.config, "id2label", None)
+        if isinstance(id2label, dict):
+            return id2label.get(index) or id2label.get(str(index)) or (
+                labels[index] if index < len(labels) else str(index)
+            )
+    return labels[index] if index < len(labels) else str(index)
 
 device_keys = {}
 device_keys_lock = threading.Lock()
 
 @app.route('/block-internet', methods=['POST'])
 def block_internet():
-    device_id = None
-    reason = None
     try:
-        # Obtener datos opcionales del request
         data = request.json or {}
         device_id = data.get("deviceId")
         reason = data.get("reason", "Contenido violento detectado")
-        
-        # Ruta al script de PowerShell
-        script_path = os.path.join(os.path.dirname(__file__), "scripts", "blockInternet.ps1")
-        
-        # Ejecutar el script de PowerShell con permisos de administrador
-        result = subprocess.run([
-            "powershell",
-            "-ExecutionPolicy", "Bypass",
-            "-NoProfile",
-            "-Command",
-            f"Start-Process powershell -ArgumentList '-ExecutionPolicy Bypass -NoProfile -File \"{script_path}\"' -Verb RunAs -Wait"
-        ], capture_output=True, text=True, timeout=30)
-        
-        # Registrar acción en base de datos
-        log_firewall_action("BLOCK", device_id, reason, True, None)
-        
-        print(f"Internet bloqueado exitosamente. Razón: {reason}")
-        return jsonify({"status": "Internet blocked", "reason": reason}), 200
-    except subprocess.TimeoutExpired:
-        error_msg = "Timeout al ejecutar el script de bloqueo"
-        log_firewall_action("BLOCK", device_id, reason, False, error_msg)
-        print(f"Error blocking internet: {error_msg}")
-        return jsonify({"error": error_msg}), 500
+        domain = data.get("domain", "").strip().lower()
+
+        # Registrar acción en base de datos (el bloqueo real lo hace la extensión Chrome)
+        log_firewall_action("BLOCK", device_id, f"{reason} | Dominio: {domain}", True, None)
+        print(f"[LOG] Dominio bloqueado en Chrome: '{domain}'. Razón: {reason}")
+        return jsonify({"status": "Site blocked", "domain": domain, "reason": reason}), 200
     except Exception as e:
         error_msg = str(e)
-        log_firewall_action("BLOCK", device_id, reason, False, error_msg)
-        print(f"Error blocking internet: {e}")
-        return jsonify({"error": "Failed to block internet"}), 500
+        log_firewall_action("BLOCK", None, None, False, error_msg)
+        print(f"Error en /block-internet: {e}")
+        return jsonify({"error": "Failed to log block"}), 500
 
 @app.route('/unblock-internet', methods=['POST'])
 def unblock_internet():
-    device_id = None
-    reason = None
     try:
-        # Obtener datos opcionales del request
         data = request.json or {}
         device_id = data.get("deviceId")
         reason = data.get("reason", "Desbloqueo manual")
-        
-        # Ruta al script de PowerShell
-        script_path = os.path.join(os.path.dirname(__file__), "scripts", "unblockInternet.ps1")
-        
-        # Ejecutar el script de PowerShell con permisos de administrador
-        result = subprocess.run([
-            "powershell",
-            "-ExecutionPolicy", "Bypass",
-            "-NoProfile",
-            "-Command",
-            f"Start-Process powershell -ArgumentList '-ExecutionPolicy Bypass -NoProfile -File \"{script_path}\"' -Verb RunAs -Wait"
-        ], capture_output=True, text=True, timeout=30)
-        
-        # Registrar acción en base de datos
-        log_firewall_action("UNBLOCK", device_id, reason, True, None)
-        
-        print(f"Internet desbloqueado exitosamente. Razón: {reason}")
-        return jsonify({"status": "Internet restored", "reason": reason}), 200
-    except subprocess.TimeoutExpired:
-        error_msg = "Timeout al ejecutar el script de desbloqueo"
-        log_firewall_action("UNBLOCK", device_id, reason, False, error_msg)
-        print(f"Error unblocking internet: {error_msg}")
-        return jsonify({"error": error_msg}), 500
+        domain = data.get("domain", "").strip().lower()
+
+        # Registrar acción en base de datos (el desbloqueo real lo hace la extensión Chrome)
+        log_firewall_action("UNBLOCK", device_id, f"{reason} | Dominio: {domain}", True, None)
+        print(f"[LOG] Dominio desbloqueado en Chrome: '{domain}'. Razón: {reason}")
+        return jsonify({"status": "Site unblocked", "domain": domain, "reason": reason}), 200
     except Exception as e:
         error_msg = str(e)
-        log_firewall_action("UNBLOCK", device_id, reason, False, error_msg)
-        print(f"Error unblocking internet: {e}")
-        return jsonify({"error": "Failed to unblock internet"}), 500
+        log_firewall_action("UNBLOCK", None, None, False, error_msg)
+        print(f"Error en /unblock-internet: {e}")
+        return jsonify({"error": "Failed to log unblock"}), 500
 
 sexism_count = 0  # Contador global para mensajes clasificados como "Sexism"
 
@@ -340,6 +309,8 @@ def classify_text():
         ensure_model_loaded()
         # Obtener el texto del JSON recibido
         data = request.json
+        if data is None:
+            return jsonify({"error": "Request body must be JSON"}), 400
         encrypted_text_hex = data.get("text", "")
         platform = data.get("platform", "")
         deviceId = data.get("deviceId", "")
@@ -371,10 +342,14 @@ def classify_text():
         """
 
         # Descifrar el texto
-        encrypted_text_bytes = unhexlify(encrypted_text_hex)
-        cipher = AES.new(encryptionKey, AES.MODE_CBC, iv)
-        decrypted_bytes = unpad(cipher.decrypt(encrypted_text_bytes), AES.block_size)
-        text = decrypted_bytes.decode('utf-8')
+        try:
+            encrypted_text_bytes = unhexlify(encrypted_text_hex)
+            cipher = AES.new(encryptionKey, AES.MODE_CBC, iv)
+            decrypted_bytes = unpad(cipher.decrypt(encrypted_text_bytes), AES.block_size)
+            text = decrypted_bytes.decode('utf-8')
+        except Exception as decrypt_error:
+            print(f"Decryption error for device {deviceId}: {decrypt_error}")
+            return jsonify({"error": "Failed to decrypt text"}), 400
 
         print(f"Device decrypted text {deviceId}: {text}")
         print(f"Sorting text from the platform: {platform}, Device ID: {deviceId}")
@@ -383,7 +358,7 @@ def classify_text():
             return jsonify({"error": "No text provided for classification"}), 400
 
         # Tokenizar el texto y obtener los logits
-        inputs = tokenizer(text, return_tensors="pt")
+        inputs = tokenizer(text, return_tensors="pt", truncation=True, padding=True)
         with torch.no_grad():
             outputs = model(**inputs)
             logits = outputs.logits
@@ -393,7 +368,15 @@ def classify_text():
         max_index = probs.index(max(probs))
 
         # Formatear la respuesta
-        classification = labels[max_index]
+        classification = resolve_label(max_index)
+        classification_norm = classification.strip().lower()
+        label_map = {
+            "no ofensivo": "No Offensive",
+            "humor negro": "Humor and Offensive Comments",
+            "intolerancia": "Sexism",
+            "violencia": "Violence",
+        }
+        classification = label_map.get(classification_norm, classification)
         response = {
             "level": classification,
             "probability": probs[max_index]

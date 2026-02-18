@@ -8,7 +8,8 @@
     "notifications",
     "activeTab",
     "scripting",
-    "tabs"
+    "tabs",
+    "declarativeNetRequest"
   ],
   "host_permissions": [
     "http://localhost:5000/*",
@@ -31,10 +32,11 @@
         "*://moodle.epn.edu.ec/*",
         "*://*.moodle.epn.edu.ec/*",
         "*://teams.microsoft.com/*",
+        "*://teams.cloud.microsoft/*",
+        "*://*.teams.cloud.microsoft/*",
         "*://meet.google.com/*",
         "*://classroom.google.com/*",
         "*://*.zoom.us/*"
-        
       ],
       "js": ["dist/contentScript.bundle.js"],
       "run_at": "document_end"

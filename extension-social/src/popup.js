@@ -34,7 +34,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  unlockButton.addEventListener("click", () => {
+  function tryUnlock() {
     const password = unlockPassword.value.trim();
     if (!password) {
       unlockStatus.textContent = "Ingresa la contraseña.";
@@ -64,6 +64,15 @@ document.addEventListener("DOMContentLoaded", () => {
         unlockStatus.style.color = "#B71C1C";
       }
     });
+  }
+
+  unlockButton.addEventListener("click", tryUnlock);
+
+  unlockPassword.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      tryUnlock();
+    }
   });
 
   openLogsButton.addEventListener("click", () => {
