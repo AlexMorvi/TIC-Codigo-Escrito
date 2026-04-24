@@ -106,13 +106,13 @@
 
 ---
 
-## 11. Persistencia del contador de sexismo en `chrome.storage`
+## 11. Persistencia del contador de intolerancia en `chrome.storage`
 
 **Archivos afectados:** `background.js`
 
-**Motivo:** En Manifest V3, el service worker se suspende entre eventos y las variables en memoria se pierden. `sexismCount` se reiniciaba a 0 con cada reinicio del worker, impidiendo que el contador acumulara 5 mensajes sexistas entre distintas sesiones de escritura.
+**Motivo:** En Manifest V3, el service worker se suspende entre eventos y las variables en memoria se pierden. `intoleranceCount` se reiniciaba a 0 con cada reinicio del worker, impidiendo que el contador acumulara 5 mensajes intolerantes entre distintas sesiones de escritura.
 
-**Cambio:** `sexismCount` se guarda y recupera desde `chrome.storage.local` en cada incremento y cada reseteo, garantizando persistencia real entre reinicios del service worker.
+**Cambio:** `intoleranceCount` se guarda y recupera desde `chrome.storage.local` en cada incremento y cada reseteo, garantizando persistencia real entre reinicios del service worker.
 
 ---
 
@@ -126,7 +126,83 @@
 
 ---
 
-## 13. Desbloqueo con tecla Enter en el popup
+## 13. Ubicación exacta del código de bloqueo en el proyecto
+
+**Archivo:** `extension-social/src/background.js`
+
+El bloqueo se aplica en **tres capas independientes** dentro del mismo archivo:
+
+---
+
+### Capa 1 — Regla de red (`declarativeNetRequest`) · Líneas 260–270
+
+```js
+chrome.declarativeNetRequest.updateDynamicRules({
+    addRules: [{
+        id: newRuleId,
+        priority: 1,
+        action: { type: 'block' },
+        condition: {
+            urlFilter: `||${domain}^`,
+            resourceTypes: ['main_frame', 'sub_frame']
+        }
+    }]
+}, ...);
+```
+
+Intercepta cualquier intento de navegar al dominio **a nivel de red**, antes de que el navegador realice la solicitud. Es la capa principal y más temprana del bloqueo.
+
+---
+
+### Capa 2 — Redirección de tabs ya abiertos · Líneas 283–292
+
+```js
+chrome.tabs.query({}, (tabs) => {
+    tabs.forEach((tab) => {
+        const tabHostname = new URL(tab.url).hostname.toLowerCase();
+        if (tabHostname === domain || tabHostname.endsWith('.' + domain)) {
+            chrome.tabs.update(tab.id, { url: 'about:blank' });
+        }
+    });
+});
+```
+
+Redirige inmediatamente los tabs que ya tenían el sitio abierto en el momento en que se activa el bloqueo, sin esperar a que el usuario intente navegar.
+
+---
+
+### Capa 3 — Interceptación desde caché / service worker · Líneas 429–443
+
+```js
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+    ...
+    const isBlocked = result.blockedRules.some(r =>
+        hostname === r.domain || hostname.endsWith('.' + r.domain)
+    );
+    if (isBlocked) {
+        chrome.tabs.update(tabId, { url: 'about:blank' });
+    }
+});
+```
+
+Captura navegaciones que sitios con service worker agresivo (como Microsoft Teams) sirven desde caché local, eludiendo la capa 1 de red. Se dispara en el evento `loading` de cada tab antes de que la página termine de renderizarse.
+
+---
+
+### Desbloqueo · Líneas 154–173
+
+```js
+chrome.declarativeNetRequest.updateDynamicRules(
+    { removeRuleIds: ruleIds },
+    ...
+);
+```
+
+Elimina todas las reglas dinámicas acumuladas en `blockedRules` de una sola llamada. Las capas 2 y 3 dejan de actuar automáticamente porque `internetBlocked` se establece en `false` en `chrome.storage`.
+
+---
+
+## 14. Desbloqueo con tecla Enter en el popup
 
 **Archivos afectados:** `popup.js`
 

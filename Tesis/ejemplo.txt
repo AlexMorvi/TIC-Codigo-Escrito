@@ -1,0 +1,834 @@
+2 METODOLOGÍA
+El desarrollo del componente de gestión de órdenes de trabajo dentro del CMMS se llevó
+a cabo mediante las prácticas ágiles de Behavior-Driven Development (BDD) junto con
+Kanban. A través de esta metodología, el sistema se construyó de manera progresiva,
+validando cada funcionalidad mediante escenarios definidos en lenguaje natural y pruebas
+automatizadas antes de su implementación.
+
+El proceso inició con una fase de descubrimiento, durante la cual se realizó una revisión
+exhaustiva de la literatura sobre sistemas CMMS. Además, se modeló la arquitectura del
+sistema utilizando el modelo C4, lo que permitió establecer una base sólida para su
+desarrollo. A partir de esta investigación, el trabajo se estructuró en la implementación de
+tres funcionalidades claves: la solicitud de mantenimiento correctivo, la creación de
+órdenes de trabajo y la documentación de estas.
+
+Cada funcionalidad siguió un ciclo de desarrollo ágil, donde se aplicaron los principios de
+BDD para definir requisitos, implementar pruebas automatizadas y validar los resultados
+con los stakeholders. De este modo, se aseguró un desarrollo flexible, ajustado a las
+necesidades de los usuarios y orientado a la mejora continua del sistema.
+
+       2.1 Fase de descubrimiento
+
+Con el propósito de establecer una base sólida para el desarrollo del componente de
+gestión de órdenes de trabajo dentro del CMMS, se llevó a cabo una fase de
+descubrimiento enfocada en la revisión sistemática de literatura y el análisis de mejores
+prácticas en la gestión de estos procesos. Este enfoque permitió identificar los aspectos
+clave que debían abordarse en el sistema, asegurando que su diseño estuviera alineado
+con enfoques reconocidos en la industria y que respondiera eficazmente a las necesidades
+operativas de los usuarios.
+
+       Revisión de literatura
+
+La investigación en esta fase se basó en tres fuentes principales (ver Anexo I para más
+detalles). En primer lugar, el libro Computerized Maintenance Management Systems Made
+Easy [11] proporcionó un análisis completo sobre los sistemas CMMS, detallando sus
+funcionalidades clave, beneficios operativos y estrategias para una implementación
+exitosa. Gracias a este recurso, se pudo comprender la importancia de los CMMS en la
+optimización del mantenimiento industrial, así como los retos que enfrentan las
+organizaciones al adoptarlos.
+
+
+
+                                            11
+Por otro lado, el capítulo The Work of the Work Order: Document Practice in Face-to-Face
+Service Encounters, perteneciente al libro Organisation, Interaction and Practice [5], brindó
+una visión sobre el uso de órdenes de trabajo en entornos operativos. Este estudio destacó
+el papel fundamental de la documentación y la comunicación en la gestión de órdenes,
+además de analizar cómo los distintos actores involucrados (técnicos de mantenimiento,
+jefes de mantenimiento y clientes) interactúan con estos documentos en el flujo de trabajo
+diario.
+
+Finalmente, el artículo Work Order Systems Mean Better Financial Management [4],
+publicado por la Universidad de Tennessee, permitió evaluar el impacto financiero de una
+gestión eficiente de órdenes de trabajo. Este estudio resaltó la relación entre el uso de
+sistemas y la optimización de costos en el mantenimiento, enfatizando cómo la
+digitalización puede mejorar la planificación de recursos y la gestión del presupuesto.
+
+El análisis de estas fuentes permitió identificar el rol clave de los sistemas CMMS en la
+gestión del mantenimiento, la importancia de una documentación estructurada en las
+órdenes de trabajo y el impacto financiero de una implementación eficiente. Con base en
+esta revisión, se definieron aspectos fundamentales para el desarrollo del sistema, tales
+como la necesidad de una interfaz intuitiva, la automatización de notificaciones y la
+integración con herramientas externas para mejorar la eficiencia operativa. Esta base
+teórica sirvió como guía para estructurar el sistema y alinear sus funcionalidades con las
+mejores prácticas de la industria.
+
+          Modelado de la arquitectura del sistema con C4
+
+A partir del conocimiento adquirido en la revisión de la literatura, se estableció la estructura
+del sistema utilizando el modelo C4. Este enfoque, ampliamente aplicado en el diseño de
+software, permitió representar de manera clara y organizada las relaciones y el flujo de
+información entre los distintos componentes del sistema.
+
+El diagrama de contexto, ilustrado en la Figura 3, ofrece una visión general del sistema,
+mostrando cómo interactúan los actores principales dentro del CMMS. A este nivel de
+abstracción, se identifican los siguientes elementos clave:
+
+    •     Cliente: Usuario con un contrato activo que solicita mantenimiento correctivo para
+          sus equipos o instalaciones.
+
+    •     Jefe de mantenimiento: Responsable de supervisar y coordinar las actividades de
+          mantenimiento, gestionando las solicitudes y generando órdenes de trabajo.
+
+
+
+
+                                              12
+   •   Técnico de mantenimiento: Encargado de ejecutar las órdenes de trabajo
+       asignadas por el jefe de mantenimiento, registrando evidencias y novedades de
+       cada intervención.
+
+   •   CMMS (Software multiplataforma para la gestión de mantenimiento): Sistema
+       encargado de administrar la información relacionada con las solicitudes y órdenes
+       de trabajo.
+
+   •   Servicio de notificaciones: Sistema externo encargado de enviar alertas a los
+       usuarios sobre el estado de las solicitudes de mantenimiento y órdenes de trabajo.
+
+Este diagrama proporciona una visión global del funcionamiento del sistema sin entrar en
+detalles técnicos, permitiendo que las partes interesadas comprendan su alcance general
+de manera sencilla.
+
+
+
+
+                      Figura 3. Diagrama de contexto para el CMMS.
+
+
+
+
+                                           13
+A partir del diagrama de contexto, el diagrama de contenedores, representado en la Figura
+4, proporciona una vista más detallada del CMMS, descomponiéndolo en los principales
+elementos que conforman su arquitectura. Este nivel permite visualizar la estructura del
+sistema y las interacciones internas entre sus componentes. Los contenedores
+identificados son:
+
+   •   CMMS Web Application: Interfaz web que permite a los usuarios acceder a las
+       funcionalidades del sistema desde un navegador.
+
+   •   CMMS Mobile App: Aplicación móvil diseñada para los técnicos de mantenimiento,
+       con soporte para uso sin conexión a internet.
+
+   •   Work Order API Application: Módulo responsable de gestionar la lógica específica
+       relacionada con la administración de órdenes de trabajo.
+
+   •   CMMS Database: Almacena toda la información sobre órdenes de trabajo, usuarios
+       y recursos.
+
+   •   Offline Database: Base de datos local en la aplicación móvil que permite
+       almacenar información temporalmente y sincronizar los datos cuando haya
+       conexión.
+
+En este nivel, se realiza un “zoom” en el sistema, enfocándose en los principales
+contenedores y sus interacciones. Es importante señalar que los elementos representados
+en color verde corresponden a componentes generales utilizados por otros equipos dentro
+del trabajo de integración curricular del prototipo CMMS.
+
+
+
+
+                                            14
+                    Figura 4. Diagrama de contenedores para el CMMS
+
+A partir del diagrama de contenedores, el diagrama de componentes en la Figura 5
+profundiza aún más en el detalle, centrándose en la arquitectura interna de la Work Order
+API Application. Este enfoque permite visualizar los módulos encargados de gestionar las
+funcionalidades clave del sistema. Entre los principales componentes se encuentran:
+
+   •   Controlador de autenticación: Se encarga de la seguridad y el acceso al sistema
+       mediante JWT y sesiones.
+
+   •   Controlador de órdenes de trabajo: Permite la creación, actualización y cierre de
+       órdenes de trabajo, incorporando funciones como la asignación de recursos.
+
+   •   Controlador de solicitudes de mantenimiento: Administra las solicitudes de
+       mantenimiento correctivo, desde su recepción hasta la notificación a los técnicos
+       asignados.
+
+Este nivel de modelado asegura que cada módulo tenga responsabilidades bien definidas,
+promoviendo una arquitectura modular que facilita tanto el mantenimiento como la
+evolución del sistema.
+
+
+
+
+                                           15
+              Figura 5. Diagrama de componentes para el Work Order API
+
+No se consideró necesario incluir un diagrama de código, ya que este nivel de detalle
+resulta demasiado específico dentro del modelo C4 y no aporta un valor significativo a la
+comprensión general del sistema en esta etapa. Los diagramas de contexto, contenedores
+y componentes presentados son suficientes para proporcionar una visión clara sobre las
+interacciones principales del sistema, su arquitectura general y los módulos funcionales
+que lo componen.
+
+El modelo C4 permite representar el sistema de manera progresiva. Mientras que el
+diagrama de contexto ofrece una visión de alto nivel, el diagrama de contenedores
+profundiza en la estructura del CMMS, dividiéndolo en sus principales componentes.
+Finalmente, el diagrama de componentes se enfoca en la Work Order API Application,
+detallando su estructura interna y los módulos que la integran.
+
+
+
+
+                                            16
+Mantener este nivel de abstracción facilita la comunicación entre las partes interesadas,
+especialmente aquellas sin formación técnica, asegurando una comprensión clara del
+diseño general del sistema.
+
+       Tecnologías necesarias para el proyecto
+
+Durante el desarrollo de la arquitectura del sistema, se identificaron diversas tecnologías
+clave para garantizar una implementación eficiente, escalable y alineada con los
+estándares actuales de desarrollo de software. Estas tecnologías abarcan tanto el
+desarrollo del backend y frontend como la gestión de bases de datos y la integración con
+servicios de notificación.
+
+La selección de estas tecnologías se basó en su capacidad para optimizar el rendimiento
+del sistema, garantizar la seguridad de los datos y evitar problemas de interoperabilidad
+entre los distintos módulos. Además, se priorizó el uso de herramientas ampliamente
+adoptadas en la industria, con soporte activo y documentación extensa, asegurando una
+implementación sostenible a largo plazo.
+
+A continuación, la Tabla 1 presenta un resumen de las tecnologías seleccionadas, junto
+con una breve descripción de su propósito dentro del proyecto.
+
+                     Tabla 1. Tecnologías necesarias para el proyecto
+
+   Tecnología                                     Descripción
+                     Next.js es un framework basado en React que facilita el desarrollo de
+      Next.js        aplicaciones web full-stack, proporcionando herramientas integradas
+                     para optimización, alto rendimiento y configuración automática [17].
+                     Framework desarrollado por Facebook para crear aplicaciones
+                     móviles nativas en iOS y Android utilizando un solo lenguaje:
+   React Native      JavaScript    [18].   Permite      desarrollar   interfaces   móviles
+                     multiplataforma de manera eficiente con un enfoque basado en
+                     React.
+                     Framework para construir aplicaciones del lado del servidor en
+                     Node.js, diseñado para ser eficiente y escalable. Desarrollado con
+      NestJS         TypeScript, combina programación orientada a objetos, funcional y
+                     reactiva, y utiliza frameworks robustos como Express o Fastify para
+                     gestionar solicitudes HTTP [19].
+                     Lenguaje que extiende JavaScript con una sintaxis mejorada para
+    TypeScript
+                     facilitar la integración con editores y detectar errores en tiempo de
+
+
+
+                                             17
+                    desarrollo [20]. Se compila a JavaScript estándar y funciona en
+                    navegadores, Node.js y otras plataformas, ofreciendo mayor
+                    seguridad y herramientas avanzadas mediante la inferencia de tipos.
+                    Framework de pruebas para JavaScript enfocado en la simplicidad y
+                    eficiencia. Ofrece configuración automática, ejecución paralela de
+       Jest         pruebas, soporte para snapshots y una API completa para realizar
+                    pruebas rápidas y fáciles de mantener, incluyendo capacidades
+                    avanzadas de mocking [21].
+                    Sistema de base de datos relacional y orientado a objetos de código
+                    abierto, reconocido por su robustez, integridad de datos y
+   PostgreSQL       extensibilidad [22]. Compatible con el estándar SQL, soporta
+                    características avanzadas y se adapta a cargas de datos complejas
+                    en entornos escalables y tolerantes a fallos.
+                    Biblioteca escrita en C que implementa un motor de base de datos
+                    SQL pequeño, rápido, autónomo y altamente confiable [23]. Es
+      SQLite        ampliamente utilizado en dispositivos móviles, computadoras y
+                    diversas aplicaciones, destacando por su formato de archivo estable,
+                    multiplataforma y compatible a largo plazo.
+                    Twilio WhatsApp API permite a las empresas integrar y automatizar
+                    el envío y recepción de mensajes de WhatsApp en sus aplicaciones
+                    [24]. Con esta API, es posible desarrollar chatbots, enviar
+    Twilio API
+                    notificaciones,   responder   consultas   de    clientes   y   gestionar
+                    conversaciones de manera eficiente mediante la infraestructura
+                    escalable de Twilio.
+
+
+
+       2.2 Enfoque general de implementación
+
+Para asegurar que el sistema fuera escalable y coherente, se establecieron lineamientos
+generales que se aplicaron a todas las funcionalidades del componente. Estas directrices
+permitieron estructurar cada módulo de manera organizada y mantener un control riguroso
+sobre la calidad del software, garantizando una validación uniforme de los datos, una
+gestión eficiente de la información y una comunicación fluida con servicios externos.
+
+El backend se desarrolló con NestJS, utilizando Data Transfer Objects (DTOs) para definir
+el formato de los datos ingresados. Gracias a esta estrategia, se implementaron reglas de
+validación estrictas con Class Validator, asegurando que solo se procesaran solicitudes
+con información completa y en el formato correcto. Además, se establecieron restricciones
+
+
+                                            18
+que garantizan que los campos obligatorios sean completados antes de almacenar la
+información en la base de datos, evitando inconsistencias.
+
+Para el almacenamiento de datos, se utilizó PostgreSQL junto con TypeORM como
+herramienta de mapeo objeto-relacional. Esto permitió trabajar con entidades en lugar de
+consultas SQL directas, lo que mejoró la legibilidad del código y facilitó su mantenimiento.
+Asimismo, se definieron relaciones entre entidades para garantizar la integridad de los
+datos, optimizar consultas y estructurar una base de datos eficiente y escalable.
+
+En cuanto a la comunicación con los usuarios, se implementó un sistema de
+notificaciones en tiempo real a través de Twilio API, permitiendo el envío de alertas vía
+WhatsApp. Para integrar este servicio de manera flexible y desacoplada del resto del
+sistema, se aplicó un patrón adaptador, encapsulando la lógica de comunicación en una
+capa independiente. Gracias a este enfoque, el sistema quedó preparado para futuras
+expansiones, permitiendo la sustitución o mejora del servicio sin afectar otros módulos.
+
+El frontend, desarrollado en Next.js, incorporó la librería React Hook Form para optimizar
+la gestión de formularios. Esto permitió validar los datos en tiempo real antes de enviarlos
+al backend, mejorando la experiencia del usuario al reducir errores en la entrada de
+información y, al mismo tiempo, disminuyendo la carga sobre el servidor al evitar solicitudes
+innecesarias con datos incorrectos.
+
+Para garantizar el correcto funcionamiento del sistema, se llevaron a cabo pruebas en dos
+niveles:
+
+   •   Backend: Se realizaron pruebas unitarias con Jest para verificar el procesamiento
+       de datos, la validación de reglas de negocio y la integridad de la información
+       almacenada.
+
+   •   Frontend: Se realizaron pruebas manuales para evaluar el funcionamiento de las
+       interfaces y asegurar una experiencia de usuario fluida y sin errores.
+
+Estos lineamientos establecieron una base sólida para la implementación de cada
+funcionalidad dentro del sistema, garantizando un desarrollo estructurado, eficiente y
+alineado con las mejores prácticas de la industria.
+
+       2.3 Solicitud de mantenimiento correctivo
+
+       Fase de requerimientos
+
+
+
+
+                                             19
+Para optimizar la gestión del mantenimiento dentro del CMMS, el primer paso consistió en
+habilitar un mecanismo que permitiera a los clientes reportar fallas en sus activos. En una
+reunión con el cliente y el equipo TIC, se analizaron los diagramas C4 del sistema, lo que
+facilitó la visualización de la interacción entre los módulos y la definición precisa de los
+requisitos para esta funcionalidad.
+
+Durante la sesión, se determinó que la funcionalidad debía permitir la generación de
+solicitudes de mantenimiento correctivo de manera estructurada, garantizando que cada
+reporte fuera registrado y enviado a los responsables para su atención. Un punto clave
+identificado fue la necesidad de que el jefe de mantenimiento recibiera notificaciones en
+tiempo real cada vez que se generara una nueva solicitud, minimizando así posibles
+retrasos en la resolución de incidentes.
+
+Asimismo, se resaltó la importancia de la trazabilidad de las solicitudes. Para ello, se
+estableció que cada solicitud debía comenzar con el estado "pendiente", asegurando que
+solo el jefe de mantenimiento pudiera actualizar su estado conforme avanzara el proceso.
+También se definió la necesidad de proporcionar a los clientes acceso a un historial de
+solicitudes, permitiéndoles consultar reportes anteriores, filtrarlos por estado y modificar o
+cancelar aquellos que aún no hubieran sido atendidos.
+
+Con estos requisitos claramente establecidos, se procedió a estructurar la funcionalidad
+siguiendo un enfoque basado en comportamiento.
+
+       Fase de diseño
+
+Siguiendo el enfoque Behavior-Driven Development (BDD), se definió la funcionalidad
+utlizando el lenguaje Gherkin para describir el comportamiento esperado del sistema. Tal
+como se observa en la Figura 6, el flujo operativo establece que cuando un cliente solicita
+mantenimiento para un activo, el sistema debe registrar la solicitud con estado “pendiente”
+y notificar al jefe de mantenimiento de inmediato.
+
+
+
+
+                                             20
+    Figura 6. Definición de la funcionalidad de solicitud de mantenimiento correctivo.
+
+Una vez establecida el diseño funcional, se avanzó hacia la fase de implementación,
+garantizando que cada componente cumpliera con los criterios previamente definidos.
+
+       Fase de implementación
+
+Con los requisitos claramente especificados y la estructura funcional definida, se inició el
+desarrollo tanto del backend como del frontend para asegurar una experiencia fluida y
+validaciones eficientes.
+
+En el backend, se implementó un controlador responsable de gestionar las solicitudes de
+mantenimiento. Este módulo recibe las peticiones del cliente y las almacena en la base de
+datos, garantizando su correcta vinculación con un activo y un usuario. Para reforzar la
+integridad de los datos, se incorporaron validaciones estrictas que aseguran que:
+
+   •   Las solicitudes contengan toda la información obligatoria antes de ser registradas.
+
+   •   Solo se permita solicitar mantenimiento para activos pertenecientes al cliente
+       autenticado.
+
+   •   El estado "pendiente" se asigne automáticamente al momento de la creación.
+
+En el frontend, se desarrolló una interfaz intuitiva que permite a los clientes registrar,
+visualizar y gestionar sus solicitudes de mantenimiento. Como se observa en la Figura 7,
+la pantalla organiza la información de manera clara, mostrando detalles clave como el
+activo afectado, la descripción del problema y el estado de la solicitud. Además, se
+incorporaron las siguientes funcionalidades:
+
+   •   Filtrado por estado: Permite a los clientes visualizar solicitudes en distintos
+       estados y gestionar aquellas que aún no han sido atendidas.
+
+   •   Edición y cancelación de solicitudes: Las solicitudes en estado "pendiente"
+       pueden ser modificadas sin necesidad de generar un nuevo reporte o canceladas
+       si ya no se requieren.
+
+
+
+
+                                            21
+      Figura 7. Pantalla de visualización y gestión de solicitudes de mantenimiento.
+
+Para garantizar la calidad de los datos ingresados, se diseñó un formulario emergente con
+validaciones en tiempo real. Como se muestra en la Figura 8, el sistema impide el envío de
+solicitudes si no se ha seleccionado un activo o si la descripción del problema está vacía,
+asegurando que solo se registren solicitudes completas y bien documentadas.
+
+
+
+
+              Figura 8. Formulario para solicitar mantenimiento correctivo.
+
+
+
+
+                                            22
+Tras completar el registro de la solicitud, el sistema genera una notificación automática
+dirigida al jefe de mantenimiento (Figura 9), garantizando que el usuario responsable sea
+informado de inmediato sobre la nueva solicitud.
+
+
+
+
+Figura 9. Notificación automática enviada al jefe de mantenimiento sobre nueva solicitud.
+
+Con la funcionalidad desarrollada y la interfaz implementada, se avanzó a la validación del
+sistema mediante pruebas estructuradas.
+
+       Fase de pruebas
+
+Para verificar el correcto funcionamiento de la funcionalidad, se llevaron a cabo pruebas
+automatizadas en el backend. Estas pruebas validaron que:
+
+   •   La solicitud estuviera correctamente asociada a un activo y a un cliente válido.
+
+   •   Cada solicitud se registrara automáticamente con el estado "pendiente".
+
+   •   Se generara una notificación al jefe de mantenimiento tras la creación de la
+       solicitud.
+
+
+
+
+                                            23
+Los resultados de las pruebas confirmaron la estabilidad del sistema, como se observa en
+la Figura 10.
+
+
+
+
+    Figura 10. Resultado de la ejecución del escenario de solicitud de mantenimiento
+                                         correctivo.
+
+En el frontend, se realizaron pruebas manuales para evaluar la experiencia del usuario y
+validar el correcto funcionamiento de la interfaz. Durante estas pruebas, se verificó que:
+
+   •   Los formularios gestionaran adecuadamente los errores y evitaran envíos
+       incorrectos.
+
+   •   La pantalla de solicitudes cargara correctamente los datos, incluso con un gran
+       volumen de registros.
+
+   •   Los botones de edición y cancelación funcionaran correctamente, respetando las
+       reglas de negocio establecidas.
+
+   •   Las notificaciones visuales informaran adecuadamente al cliente al enviar una
+       solicitud
+
+Estas pruebas permitieron identificar y corregir pequeños ajustes en la interfaz antes de
+continuar con la siguiente funcionalidad, garantizando una experiencia fluida y libre de
+errores para los clientes al momento de registrar y gestionar sus solicitudes.
+
+       2.4 Creación de órdenes de trabajo
+
+
+
+                                             24
+       Fase de requerimientos
+
+Con la funcionalidad de solicitud de mantenimiento implementada, el siguiente paso en el
+desarrollo del CMMS fue permitir al jefe de mantenimiento gestionar y aprobar
+solicitudes, así como generar órdenes de trabajo para coordinar la ejecución del
+mantenimiento correctivo.
+
+Para definir los nuevos requerimientos y evaluar el progreso, se organizó una reunión con
+el cliente y el equipo TIC. Durante esta sesión, se presentó la funcionalidad desarrollada
+hasta el momento y se analizaron las mejoras necesarias para garantizar un proceso de
+gestión estructurado y eficiente.
+
+En esta sesión, se determinó que el jefe de mantenimiento debía contar con una interfaz
+que le permitiera aprobar o rechazar solicitudes pendientes. Solo las solicitudes
+aprobadas podrían continuar en el flujo del sistema y transformarse en órdenes de trabajo.
+
+Asimismo, se identificó la necesidad de gestionar los recursos requeridos para cada
+orden de trabajo, lo que llevó a la integración de un control de stock. Este mecanismo
+debía verificar la disponibilidad de materiales y, en caso de insuficiencia, generar
+automáticamente una orden de compra antes de permitir la ejecución del mantenimiento.
+
+Como resultado del análisis, se definieron dos funcionalidades principales:
+
+   1. Respuesta a solicitudes de mantenimiento: El jefe de mantenimiento debe poder
+       aprobar o rechazar solicitudes pendientes.
+
+   2. Creación de órdenes de trabajo: Una vez aprobada una solicitud, el sistema debe
+       permitir la generación de una orden de trabajo, asignando un técnico responsable
+       y definiendo los recursos necesarios.
+
+Con estos requerimientos definidos, se procedió a diseñar la funcionalidad en base a reglas
+de negocio claras.
+
+       Fase de diseño
+
+Para estructurar adecuadamente la funcionalidad, se definieron los flujos de aprobación de
+solicitudes y generación de órdenes de trabajo bajo el enfoque Behavior-Driven
+Development (BDD).
+
+Como se ilustra en la Figura 11, la funcionalidad de respuesta a solicitudes permite al jefe
+de mantenimiento aprobar o rechazar aquellas que aún están pendientes. Esta acción es
+
+
+
+
+                                            25
+crucial, ya que determina si una solicitud puede avanzar en el flujo del sistema y convertirse
+en una orden de trabajo.
+
+
+
+
+ Figura 11. Definición de la funcionalidad de respuesta a solicitudes de mantenimiento.
+
+La Figura 12 representa el proceso de creación de órdenes de trabajo. Una vez aprobada
+la solicitud, el jefe de mantenimiento puede asignar un técnico, definir la fecha de ejecución
+y seleccionar los recursos necesarios. Se contemplan dos posibles escenarios:
+
+   1. Disponibilidad de recursos: Si los materiales requeridos están en stock, la orden
+       de trabajo se genera automáticamente y los insumos se descuentan del inventario.
+
+   2. Falta de recursos: Si los materiales no están disponibles, el sistema genera una
+       orden de compra antes de permitir la ejecución del mantenimiento.
+
+
+
+
+                                             26
+       Figura 12. Definición de la funcionalidad de creación de órdenes de trabajo.
+
+Con estos flujos definidos, se inició la implementación de estas funcionalidades.
+
+       Fase de implementación
+
+
+
+
+                                            27
+La implementación de esta feature se enfocó en dotar al jefe de mantenimiento de
+herramientas que le permitieran gestionar solicitudes y asignar recursos de manera
+eficiente.
+
+En el backend, se implementó un controlador encargado de gestionar la aprobación de
+solicitudes y la generación de órdenes de trabajo. Para garantizar un flujo de trabajo
+estructurado, se implementaron las siguientes capacidades:
+
+   •    Gestión de solicitudes: Solo las solicitudes aprobadas pueden convertirse en
+        órdenes de trabajo.
+
+   •    Actualización del estado de las solicitudes: Al aprobar o rechazar una solicitud,
+        el sistema actualiza su estado en la base de datos y notifica al cliente con la decisión
+        tomada (Figura 13).
+
+
+
+
+        Figura 13. Notificación enviada al cliente con la respuesta a su solicitud de
+                                       mantenimiento.
+
+   •    Verificación de stock: Antes de generar una orden de trabajo, el sistema consulta
+        la disponibilidad de materiales.
+
+   •    Generación automática de órdenes de compra: Si los recursos son insuficientes,
+        se crea una orden de compra automáticamente junto con la orden de trabajo.
+
+   •    Notificación de agendamiento al cliente: Una vez que la orden de trabajo es
+        generada, el sistema notifica al cliente indicando que el mantenimiento ha sido
+        programado (Figura 14).
+
+
+
+
+       Figura 14. Notificación de agendamiento de mantenimiento enviada al cliente.
+
+
+
+
+                                              28
+   •     Notificación de asignación al técnico: Cuando un técnico es designado para la
+         orden de trabajo, el sistema le notifica automáticamente sobre su nueva tarea
+         (Figura 15).
+
+
+
+
+       Figura 15. Notificación de asignación de orden de trabajo enviada al técnico de
+                                      mantenimiento.
+
+En el frontend, se diseñó una interfaz intuitiva que permite al jefe de mantenimiento
+visualizar las solicitudes pendientes y tomar decisiones en función de la capacidad de
+respuesta de la empresa. Como se muestra en la Figura 16, la pantalla principal presenta
+un listado de solicitudes con detalles como el activo afectado, el cliente que realizó la
+solicitud y la descripción del problema.
+
+Desde esta vista, el jefe de mantenimiento puede aprobar o rechazar solicitudes y, en caso
+de aceptación, proceder con la creación de una orden de trabajo. Para facilitar este
+proceso, se integró un buscador de recursos, el cual permite verificar la disponibilidad de
+activos dentro del stock antes de tomar una decisión.
+
+
+
+
+        Figura 16. Interfaz del jefe de mantenimiento para la gestión de solicitudes.
+
+
+
+
+                                             29
+Una vez que una solicitud es aprobada, el sistema permite la creación de la orden de
+trabajo a través de un formulario que se muestra en la Figura 17, esta pantalla permite al
+jefe de mantenimiento asignar un técnico, establecer una fecha de ejecución, seleccionar
+los recursos necesarios y redactar instrucciones detalladas para la intervención.
+
+Para evitar errores en la asignación de recursos, se implementó un sistema de validación
+en tiempo real que compara la cantidad de activos seleccionados con el stock disponible.
+Si los recursos son insuficientes, el sistema cambia automáticamente la acción disponible,
+permitiendo generar una orden de compra antes de continuar con la ejecución de la orden
+de trabajo.
+
+
+
+
+                Figura 17. Formulario de creación de órdenes de trabajo.
+
+Gracias a esta implementación, el jefe de mantenimiento puede tomar decisiones
+informadas sobre la asignación de recursos, optimizando el flujo de trabajo y asegurando
+que cada orden de trabajo cuente con los elementos necesarios para su correcta ejecución.
+
+       Fase de pruebas
+
+Para validar el correcto funcionamiento de las funcionalidades implementadas, se
+realizaron pruebas unitarias en el backend y pruebas manuales en el frontend.
+
+En el backend, las pruebas unitarias ejecutadas (Figura 18) verificaron que solo las
+solicitudes aprobadas pudieran generar órdenes de trabajo. Se evaluó el correcto
+funcionamiento del control de stock, asegurando que los activos se descontaran del
+inventario al asignarse a una orden de trabajo. También se validó que, en caso de
+
+
+                                            30
+insuficiencia de recursos, el sistema generara automáticamente una orden de compra sin
+permitir la ejecución de la orden de trabajo hasta que los materiales estuvieran disponibles.
+
+
+
+
+Figura 18. Resultado de la ejecución de pruebas para la creación de órdenes de trabajo.
+
+En el frontend, se realizaron pruebas manuales para evaluar la experiencia del usuario y
+garantizar la correcta funcionalidad de las interfaces. Durante estas pruebas, se verificó
+que las acciones de aprobación y rechazo de solicitudes actualizaran correctamente el
+estado en la interfaz y en la base de datos. También se comprobó que el formulario de
+órdenes de trabajo impidiera la asignación de materiales no disponibles en stock,
+mostrando alertas adecuadas cuando era necesario. Adicionalmente, se evaluaron las
+notificaciones visuales para garantizar que los usuarios recibieran información clara sobre
+el estado de cada solicitud y orden de trabajo.
+
+Con estas validaciones, se garantizó que el sistema gestionara de manera eficiente el flujo
+de trabajo dentro del CMMS, evitando inconsistencias en la asignación de recursos y
+facilitando la toma de decisiones del jefe de mantenimiento.
+
+       2.5 Documentación de órdenes de trabajo
+
+       Fase de requerimientos
+
+Tras la implementación de la funcionalidad para la creación de órdenes de trabajo, el
+siguiente paso en el desarrollo del CMMS fue permitir a los técnicos documentar las
+intervenciones realizadas, asegurando que cada mantenimiento quedara registrado con
+trazabilidad y evidencia.
+
+Inicialmente, se planteó desarrollar una aplicación móvil que permitiera a los técnicos
+completar órdenes de trabajo desde dispositivos móviles con soporte para modo offline.
+Sin embargo, debido a limitaciones en la coordinación con el cliente y restricciones de
+tiempo, se decidió priorizar una solución basada en la plataforma web. Esta decisión se
+tomó con el objetivo de mantener el enfoque en la funcionalidad principal sin comprometer
+la estabilidad y operatividad del sistema.
+
+
+                                             31
+Esta funcionalidad permite a los técnicos acceder a sus órdenes de trabajo asignadas,
+documentar el mantenimiento realizado, registrar los activos utilizados y adjuntar evidencia
+fotográfica del trabajo efectuado. Una vez completado este proceso, el sistema actualiza
+automáticamente el stock de activos y marcar la orden como finalizada, asegurando un
+flujo estructurado en la gestión del mantenimiento.
+
+Con esta implementación, el sistema garantiza que cada orden de trabajo cuente con un
+registro detallado de la intervención realizada, facilitando la generación de reportes y
+optimizando la trazabilidad dentro del CMMS.
+
+       Fase de diseño
+
+Debido a la decisión de no desarrollar la aplicación móvil, la arquitectura del sistema fue
+ajustada para que la funcionalidad de documentación de órdenes de trabajo se gestionara
+completamente desde la plataforma web. Como se observa en la Figura 19, la versión final
+del diagrama de contenedores refleja esta adaptación, donde la aplicación web es el punto
+central para la gestión de mantenimiento, mientras que la base de datos y la API manejan
+la persistencia y validación de la información.
+
+
+
+
+            Figura 19. Versión final del diagrama de contenedores del CMMS.
+
+
+                                             32
+Este modelo mantiene la flexibilidad para una futura integración de la aplicación móvil,
+asegurando que la lógica de negocio y el almacenamiento de datos sean reutilizables sin
+cambios estructurales significativos.
+
+Para estructurar correctamente la funcionalidad, se definió un flujo de trabajo en el que el
+técnico asignado debe acceder a la orden correspondiente, registrar los detalles de la
+intervención, especificar los recursos utilizados y adjuntar evidencia antes de marcar la
+orden como finalizada. En la Figura 20, se presenta la definición detallada de esta
+funcionalidad, estableciendo los pasos necesarios para su correcta implementación.
+
+
+
+
+ Figura 20. Especificación de la funcionalidad de documentación de órdenes de trabajo.
+
+       Fase de implementación
+
+
+
+                                            33
+Con el diseño establecido, se procedió a la implementación de la funcionalidad que permite
+a los técnicos documentar el mantenimiento realizado en cada orden de trabajo. Este
+módulo garantiza que cada intervención sea registrada con detalles sobre los recursos
+utilizados, instrucciones ejecutadas y evidencia fotográfica, asegurando trazabilidad y
+disponibilidad de información para futuras referencias.
+
+Para gestionar la documentación de las órdenes de trabajo, se implementó un controlador
+que permite a los técnicos completar las órdenes asignadas. Se validó que una orden solo
+pueda ser documentada si está en estado "en progreso" y si el técnico asignado es quien
+la completa. Además, se integró la actualización automática del stock de activos,
+descontando los recursos utilizados y reflejando los cambios en la base de datos en tiempo
+real.
+
+Un aspecto clave de esta implementación fue la gestión de las evidencias fotográficas. En
+lugar de almacenarlas en un servicio externo, se decidió convertir las imágenes a formato
+Base64 y almacenarlas directamente en la base de datos. Esta estrategia simplificó el
+manejo de archivos y evitó la dependencia de almacenamiento en la nube, permitiendo que
+las imágenes sean recuperadas junto con los datos de cada orden de trabajo sin necesidad
+de una integración adicional.
+
+En el frontend, se diseñó una interfaz optimizada para que los técnicos pudieran registrar
+la información del mantenimiento realizado de manera sencilla y estructurada. Como se
+muestra en la Figura 21, se implementó un formulario interactivo, donde los técnicos
+pueden ingresar las instrucciones ejecutadas, seleccionar los recursos utilizados y adjuntar
+imágenes como evidencia del trabajo realizado.
+
+
+
+
+                                            34
+               Figura 21. Formulario para completar una orden de trabajo.
+
+Para mejorar la experiencia del usuario, se incorporó validación en tiempo real, asegurando
+que todos los campos requeridos sean completados antes de finalizar la orden. Al adjuntar
+imágenes, el sistema las convierte automáticamente a Base64, mostrándolas en una vista
+previa antes de su almacenamiento.
+
+Una vez completada la documentación, la orden de trabajo cambia a estado "finalizado", y
+el sistema genera un reporte consolidado con toda la información registrada. En la Figura
+22, se muestra la visualización del reporte de la orden finalizada, incluyendo los datos de
+la orden, los activos utilizados y las imágenes en Base64. Este reporte permite a los jefes
+de mantenimiento y clientes verificar la ejecución del mantenimiento con respaldo visual.
+
+
+
+
+                                            35
+        Figura 22. Reporte generado tras la finalización de una orden de trabajo.
+
+Con esta implementación, el sistema garantiza que cada orden de trabajo quede
+completamente documentada, asegurando un registro detallado de cada intervención y
+facilitando futuras auditorías. Además, el uso de Base64 para las imágenes simplifica la
+recuperación de evidencias dentro del mismo flujo de datos, eliminando la necesidad de
+gestión de archivos externos.
+
+       Fase de pruebas
+
+Para validar el correcto funcionamiento de la funcionalidad de documentación de órdenes
+de trabajo, se llevaron a cabo pruebas unitarias en el backend y pruebas manuales en el
+frontend.
+
+Las pruebas unitarias se diseñaron para evaluar los siguientes aspectos críticos:
+
+   •   Restricción de acceso: Se validó que solo el técnico asignado pudiera completar
+       la orden de trabajo.
+
+   •   Control de estado: Se verificó que una orden solo pudiera ser completada si
+       estaba en estado "en progreso".
+
+   •   Actualización de inventario: Se confirmó que los activos utilizados fueran
+       descontados del stock una vez finalizada la orden.
+
+   •   Almacenamiento de evidencias: Se probó que las imágenes en formato Base64
+       se guardaran y pudieran recuperarse correctamente desde la base de datos.
+
+
+
+
+                                            36
+Como resultado de estas pruebas, se comprobó que la funcionalidad operaba de manera
+consistente con los requisitos establecidos. En la Figura 23, se muestra la ejecución de los
+tests automatizados, donde se valida el flujo completo desde la documentación hasta la
+actualización de datos en el sistema.
+
+
+
+
+   Figura 23. Resultado de las pruebas para la documentación de órdenes de trabajo.
+
+En el frontend, se realizaron pruebas manuales para evaluar la experiencia del usuario y
+garantizar el correcto funcionamiento de la interfaz. Se verificó que los formularios
+permitieran el registro de la información de manera fluida y que las validaciones impidieran
+el envío de datos incompletos. También se comprobó que la carga y visualización de
+imágenes en Base64 funcionara correctamente, permitiendo la vista previa antes del
+almacenamiento. Finalmente, se evaluó el proceso de generación de reportes para
+confirmar que la información se mostrara de forma clara y estructurada.
+
+
+
+                                            37
+

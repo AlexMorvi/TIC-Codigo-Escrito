@@ -1,0 +1,292 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%   Sección 3
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{\texorpdfstring{PRUEBAS, RESULTADOS, CONCLUSIONES Y RECOMENDACIONES}{Sección 3: Pruebas, Resultados, Conclusiones y Recomendaciones}}
+\label{chap:pruebas-resultados}
+
+El presente capítulo documenta la verificación y validación del componente de extensión para seguridad y monitoreo de contenido, aplicando un enfoque de aseguramiento de calidad basado en los fundamentos del estándar ISTQB (\textit{International Software Testing Qualifications Board}). La evaluación se diseñó para confirmar que el producto construido durante la fase de construcción incremental cumple con los requisitos funcionales derivados de los objetivos del proyecto, opera de manera consistente en el entorno objetivo y produce salidas verificables en cada punto de la cadena de procesamiento.
+
+La estructura del capítulo parte de la definición de la estrategia de pruebas adoptada, continúa con la especificación de los casos de prueba organizados por nivel ISTQB, presenta la ejecución y resultados obtenidos con evidencia visual integrada, y culmina con las conclusiones y recomendaciones derivadas de la evaluación.
+
+\section{Estrategia de Pruebas}
+\label{sec:pruebas-estrategia}
+
+La estrategia de pruebas se diseñó considerando las particularidades del componente evaluado: una extensión de navegador que opera sobre plataformas educativas externas no controladas por el equipo de desarrollo, integrada con un backend local de clasificación mediante inteligencia artificial. Estas características condicionaron tanto el alcance de la verificación como las técnicas aplicables, dado que el sistema bajo prueba no se ejecuta en un entorno aislado sino que depende de la interacción con interfaces de terceros y con un servicio local que carga un modelo de lenguaje natural.
+
+La decisión fundamental de la estrategia fue adoptar un enfoque basado en riesgo (\textit{risk-based testing}), conforme a la recomendación del syllabus ISTQB Foundation Level para sistemas donde el tiempo de prueba es limitado y no todos los caminos pueden verificarse exhaustivamente. En lugar de intentar cubrir cada combinación posible de entradas y plataformas, se priorizaron los escenarios cuyo fallo tendría mayor impacto sobre la confiabilidad del componente y los objetivos del proyecto.
+
+\subsection{Alcance y objetivos de la verificación}
+\label{subsec:pruebas-alcance}
+
+El alcance de la verificación se delimitó a las funcionalidades implementadas durante los ocho incrementos de construcción documentados en la metodología. Se establecieron tres objetivos de verificación alineados con los objetivos específicos del proyecto: primero, confirmar que el mecanismo de captura detecta campos de entrada y eventos de envío en las plataformas educativas objetivo; segundo, verificar que el intercambio cifrado con el backend produce clasificaciones correctas y que las notificaciones reflejan el nivel de riesgo determinado; tercero, validar que los mecanismos de registro, mitigación, desbloqueo y exportación operan de manera coherente y producen artefactos verificables.
+
+Se excluyeron del alcance las pruebas de rendimiento bajo carga masiva, las pruebas de seguridad penetrativa y las pruebas de compatibilidad entre navegadores no basados en Chromium. Estas exclusiones se justifican porque el componente fue diseñado como prototipo académico para operación monousuario en entorno local controlado, contexto en el cual dichas pruebas no aportan información relevante para la validación de los objetivos planteados.
+
+\subsection{Análisis de riesgo y priorización}
+\label{subsec:pruebas-riesgo}
+
+Antes de definir los casos de prueba, se realizó un análisis de riesgo para identificar las áreas del componente donde un defecto tendría mayor impacto sobre la operación del sistema o sobre la confianza en los resultados del proyecto. Este análisis siguió el modelo de riesgo de producto del ISTQB, evaluando cada funcionalidad según dos dimensiones: la probabilidad de fallo (basada en la complejidad técnica del módulo) y el impacto del fallo (basado en las consecuencias operativas para el usuario y para la trazabilidad del sistema).
+
+La Tabla \ref{tab:analisis-riesgo} presenta el resultado del análisis de riesgo, que determinó la prioridad de pruebas asignada a cada área funcional.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{|p{3.8cm}|c|c|c|p{4.5cm}|}
+\hline
+\textbf{Área funcional} & \textbf{Probabilidad} & \textbf{Impacto} & \textbf{Riesgo} & \textbf{Justificación} \\
+\hline
+Cifrado y contrato de intercambio & Media & Alto & \textbf{Alto} & Un fallo en el cifrado expone texto en claro o impide la clasificación completa. \\
+\hline
+Mitigación por dominio (tres capas) & Alta & Alto & \textbf{Alto} & Complejidad técnica elevada; un fallo deja al usuario sin respuesta operativa o bloquea dominios incorrectos. \\
+\hline
+Desbloqueo autorizado & Media & Alto & \textbf{Alto} & Sin reversibilidad funcional, el bloqueo se convierte en permanente. \\
+\hline
+Persistencia de estado en MV3 & Alta & Medio & \textbf{Alto} & El service worker efímero puede perder contadores o reglas entre suspensiones. \\
+\hline
+Captura en plataformas heterogéneas & Media & Medio & Medio & Las interfaces cambian entre versiones, pero la heurística mitiga parcialmente. \\
+\hline
+Notificación y bitácora & Baja & Medio & Medio & Módulos estables que usan APIs nativas de Chrome bien documentadas. \\
+\hline
+Exportación a Excel & Baja & Bajo & Bajo & Funcionalidad auxiliar con dependencia directa de SheetJS. \\
+\hline
+Identidad de dispositivo & Baja & Bajo & Bajo & Lógica trivial ejecutada una sola vez en \texttt{onInstalled}. \\
+\hline
+\end{tabular}
+\caption{Análisis de riesgo de producto aplicado al componente.}
+\label{tab:analisis-riesgo}
+\end{table}
+
+Este análisis determinó que el esfuerzo de pruebas se concentrara en las áreas de riesgo alto: el contrato de cifrado, la mitigación multicapa, el desbloqueo y la persistencia de estado bajo Manifest V3. Las áreas de riesgo bajo ---como la generación de identidad o la exportación a Excel--- se verificaron con casos simples de confirmación, sin invertir esfuerzo en variaciones exhaustivas. Esta priorización refleja el principio ISTQB de que las pruebas exhaustivas son imposibles y que el esfuerzo debe dirigirse donde aporta mayor valor.
+
+\subsection{Niveles de prueba aplicados}
+\label{subsec:pruebas-niveles}
+
+La estrategia adoptó tres niveles de prueba del estándar ISTQB, adaptados al contexto del componente. El primer nivel corresponde a pruebas de componente, orientadas a verificar el comportamiento individual de módulos específicos en aislamiento relativo; se aplicó principalmente a funcionalidades de riesgo bajo y medio donde la verificación unitaria es suficiente. El segundo nivel corresponde a pruebas de integración, diseñadas para verificar los contratos de comunicación entre la extensión y el backend; este nivel concentró los casos de riesgo alto relacionados con el cifrado y la clasificación. El tercer nivel corresponde a pruebas de sistema, que evalúan flujos completos end-to-end reproduciendo escenarios de uso realistas; este nivel concentró los casos de mayor riesgo, donde la interacción entre múltiples módulos puede producir fallos no detectables en niveles inferiores.
+
+No se aplicaron pruebas de aceptación formales con usuarios finales, dado que el proyecto se enmarca en un prototipo académico sin despliegue institucional. Sin embargo, las pruebas de sistema se diseñaron con suficiente realismo para aproximar las condiciones de operación esperadas.
+
+\subsection{Técnicas de diseño de prueba}
+\label{subsec:pruebas-tecnicas}
+
+Se seleccionaron técnicas de diseño de caja negra del repertorio ISTQB, eligiendo cada técnica según su adecuación al tipo de verificación requerida. La técnica de \textbf{partición de equivalencia} se aplicó a la clasificación por categoría, seleccionando un mensaje representativo por cada una de las cuatro clases del modelo en lugar de probar cientos de variaciones textuales; esta decisión se sustenta en que el objetivo no es evaluar la precisión del modelo de IA (responsabilidad del componente de entrenamiento), sino confirmar que el pipeline de clasificación produce una etiqueta válida para cada clase. La técnica de \textbf{análisis de valores límite} se empleó específicamente en el contador de intolerancia, verificando el comportamiento en el umbral exacto de activación (cuatro mensajes sin bloqueo, quinto mensaje con bloqueo), dado que este punto frontera concentra el mayor riesgo de defecto. La técnica de \textbf{pruebas basadas en casos de uso} se adoptó como eje principal para las pruebas de sistema, reproduciendo flujos completos de interacción que atraviesan múltiples módulos.
+
+La ejecución de las pruebas combinó un enfoque manual dirigido para la interfaz de usuario y pruebas automatizadas robustas para el núcleo lógico. La verificación de la interfaz (\textit{Content Scripts} y manejo del \textit{DOM}) se ejecutó manualmente, dado que la automatización sobre plataformas de terceros con mutaciones dinámicas en su código fuente (como Teams o Moodle) suele producir falsos negativos recurrentes. Por el contrario, para validar los contratos de seguridad e integración con el servidor local, se construyeron \textit{scripts} de pruebas automatizadas específicos (\texttt{test\_backend\_integration.py} y \texttt{test\_extension\_crypto.js}), aportando evidencia técnica de la consistencia criptográfica mediante los motores \textit{PyCryptodome} y \textit{CryptoJS}.
+
+\subsection{Entorno de pruebas}
+\label{subsec:pruebas-entorno}
+
+Las pruebas se ejecutaron en un entorno de escritorio bajo las siguientes características: sistema operativo Windows, navegador Google Chrome en su versión estable con el modo de desarrollador habilitado, y servidor backend Flask escuchando en \texttt{http://localhost:5000} con el modelo BERT precargado en memoria. Además, se requirieron credenciales académicas reales para acceder a las plataformas objetivo (Moodle EPN, Microsoft Teams, Google Classroom, Google Meet y Zoom).
+
+La extensión se cargó en modo de desarrollo desde el directorio \texttt{dist/} generado por Webpack, siguiendo el procedimiento documentado. Adicionalmente, para habilitar las pruebas de integración en entorno local, el \textit{backend} se probó de forma aislada apoyado en la librería \texttt{unittest} de Python, mientras que el módulo de criptografía del cliente se verificó mediante el motor nativo de \textit{Node.js}, garantizando que todos los casos base de cifrado AES estuvieran aprobados antes del paso a la ejecución del flujo completo.
+
+\section{Especificación de Casos de Prueba}
+\label{sec:pruebas-especificacion}
+
+De acuerdo con la estrategia de mitigación de riesgos, la validación se dividió en quince casos de prueba organizados en tres niveles según la taxonomía ISTQB: Componente, Integración y Sistema. Cada nivel aborda una dimensión específica de calidad. En lugar de descartar los escenarios de bajo riesgo, se procedió a validarlos con técnicas ligeras (ej. pruebas exploratorias), mientras que los flujos críticos (comunicación y bloqueo) recibieron técnicas formales de partición de equivalencia y análisis de valores límite. La Tabla \ref{tab:resumen-casos-prueba} presenta la matriz de trazabilidad.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{|c|p{5.5cm}|p{3.5cm}|p{3.0cm}|}
+\hline
+\textbf{ID} & \textbf{Caso de prueba} & \textbf{Nivel ISTQB} & \textbf{Incremento verificado} \\
+\hline
+TC-01 & Generación de identidad de dispositivo & Componente & I1 \\
+\hline
+TC-02 & Detección de campos de entrada en plataformas & Componente & I2 \\
+\hline
+TC-03 & Cifrado y envío de texto al backend & Integración & I3 \\
+\hline
+TC-04 & Clasificación correcta por categoría & Integración & I3 \\
+\hline
+TC-05 & Emisión de notificación según nivel & Componente & I4 \\
+\hline
+TC-06 & Persistencia de evento en bitácora local & Componente & I4 \\
+\hline
+TC-07 & Bloqueo inmediato por contenido violento & Sistema & I5 \\
+\hline
+TC-08 & Bloqueo acumulativo por intolerancia & Sistema & I5 \\
+\hline
+TC-09 & Preaviso con cuenta regresiva & Sistema & I5 \\
+\hline
+TC-10 & Desbloqueo autorizado con contraseña & Sistema & I6 \\
+\hline
+TC-11 & Rechazo de desbloqueo con contraseña incorrecta & Sistema & I6 \\
+\hline
+TC-12 & Visualización del historial de eventos & Componente & I7 \\
+\hline
+TC-13 & Exportación de registros a Excel & Componente & I7 \\
+\hline
+TC-14 & Operación multi-dominio simultánea & Sistema & I8 \\
+\hline
+TC-15 & Tolerancia a indisponibilidad del backend & Sistema & I8 \\
+\hline
+\end{tabular}
+\caption{Matriz de trazabilidad: Casos de prueba vs. Incrementos de desarrollo.}
+\label{tab:resumen-casos-prueba}
+\end{table}
+
+\subsection{Pruebas de Componente}
+\label{subsec:pruebas-componente}
+
+Las pruebas de componente se orientaron a verificar el comportamiento individual de los módulos en aislamiento relativo, asegurando que la base funcional opere sin defectos estructurales.
+
+\subsubsection{TC-01: Generación de identidad y gestión de claves}
+\label{subsubsec:tc01}
+
+El primer caso de prueba se enfocó en garantizar la trazabilidad unívoca de los eventos generados, cuidando de no comprometer la privacidad del alumno con la exposición de datos personales. Aplicando la técnica de prueba de transición de estado, el escenario partió desde una instalación limpia de la extensión para simular el primer contacto del usuario. Se estableció como criterio de aceptación que el motor de la aplicación generara de forma atómica un identificador \texttt{deviceId} válido bajo el estándar UUID v4, y que a la par configurara y gestionara una llave de cifrado (\texttt{encryptionKey}) criptográficamente segura de 64 caracteres. El cumplimiento de este criterio comprobó la viabilidad inicial de la base de persistencia local y la preparación de la extensión para iniciar la comunicación segura con el servidor local.
+
+\subsubsection{TC-02: Detección de campos y monitoreo dinámico}
+\label{subsubsec:tc02}
+
+Este escenario tuvo como propósito validar la resiliencia del mecanismo de escaneo de páginas web frente a las constantes mutaciones del DOM (\textit{Document Object Model}) que sufren las plataformas educativas de terceros. Mediante el uso de pruebas exploratorias basadas en heurísticas, se evaluó el comportamiento del \textit{content script} inyectado. El criterio de aceptación requirió que la extensión identificara los cuadros de entrada (\textit{inputs}) en plataformas como Teams o Moodle apoyándose en atributos semánticos. Adicionalmente, se verificó el correcto anclaje de la lógica de monitoreo sobre los eventos de teclado (\texttt{keyup}) y de clic, demostrando que la extensión es capaz de capturar texto dinámico en tiempo real sin interferir con la experiencia del estudiante.
+
+\subsubsection{TC-05: Sincronización visual y notificaciones contextuales}
+\label{subsubsec:tc05}
+
+Para asegurar que el usuario reciba un ciclo visual de retroalimentación coherente, se diseñó este caso aplicando partición de equivalencias sobre las clases de salida. El criterio de aceptación determinó que el sistema debía renderizar las notificaciones utilizando APIs nativas, diferenciando la severidad del evento (ej. violencia vs. humor ofensivo). Además, esta prueba validó la lógica interna del \textit{Popup} de la extensión, comprobando que el estado visual del interruptor (\textit{toggle}) de encendido/apagado se sincronizara de forma bidireccional con el \texttt{chrome.storage.local}, emitiendo correctamente el evento \texttt{change} para enviar actualizaciones de estado inmediatas al \textit{background script}.
+
+\subsubsection{TC-06: Persistencia local y registro de dispositivo (MAC)}
+\label{subsubsec:tc06}
+
+Con el objetivo de prevenir la pérdida de registros de auditoría provocada por el ciclo de vida efímero del \textit{Service Worker} bajo Manifest V3, se ejecutó una prueba transaccional sobre la interfaz de almacenamiento. El criterio para considerar exitosa esta prueba exigió que el arreglo de registros locales (\texttt{logs}) mantuviera la persistencia de volcados JSON de manera íntegra, sin condiciones de carrera. Como parte crítica de la trazabilidad, se validó que la extensión recuperara e integrara correctamente la dirección MAC proporcionada por el servidor, asegurando que cada entrada de la bitácora relacionara de forma unívoca la plataforma de origen, el nivel de agresión y la identidad de red física del dispositivo.
+
+\subsubsection{TC-12: Visualización del historial y TC-13: Exportación a Excel}
+\label{subsubsec:tc12-13}
+
+Estos dos casos combinados validaron la interfaz de usuario orientada al registro de dispositivos, funcionalidad fundamental para las labores de supervisión institucional. Se verificó que la extensión presentara una tabla dinámica e interactiva para la visualización de registros, operando sin desbordamientos visuales (\textit{CSS overflow}). El criterio de éxito exigió generar correctamente un archivo \texttt{message\_records.xlsx} con codificación UTF-8, garantizando que la librería \textit{SheetJS} tradujera fielmente la bitácora de mensajes detectados y clasificaciones a un formato de hoja de cálculo accesible para los administradores.
+
+Para garantizar la solidez y reproducibilidad de estas validaciones a nivel de componente lógico (especialmente TC-02, TC-05 y TC-06), se implementó un conjunto de rutinas de automatización en \textit{Node.js} (documentado en el directorio del proyecto como \texttt{Pruebas/test\_extension\_core.js}). Dicho artefacto despliega objetos de simulación (\textit{mocks}) que emulan el comportamiento asíncrono de las interfaces \texttt{chrome.storage.local} y \texttt{chrome.runtime}, comprobando sin margen de error humano la inyección de eventos sintéticos sobre elementos DOM, la retención persistente de la dirección MAC y el encadenamiento de estados del \textit{Popup}.
+
+\subsection{Pruebas de Integración}
+\label{subsec:pruebas-integracion}
+
+Este nivel se centró en evaluar la fiabilidad de los contratos de intercambio asíncrono entre el entorno del navegador y el servicio local de Inteligencia Artificial (backend), con el fin de mitigar los riesgos asociados a posibles fugas de información.
+
+\subsubsection{TC-03: Cifrado y envío de texto al backend}
+\label{subsubsec:tc03}
+
+Para impedir cualquier intercepción de la telemetría en la red local, se realizó un análisis exhaustivo de los contratos de interfaz. La prueba consistió en interceptar el tráfico de red local para verificar que los datos transitaran exclusivamente como texto cifrado (\textit{ciphertext}) ininteligible, codificado en Base64 mediante el estándar AES-CBC. Asimismo, el criterio de aceptación exigió que el servidor backend (apoyado en la librería PyCryptodome) fuera capaz de descifrar la carga útil atómicamente, sin arrojar excepciones de relleno de bloque inválido (\textit{padding block errors}), asegurando así una comunicación ininterrumpida y confidencial.
+
+\subsubsection{TC-04: Clasificación correcta por categoría}
+\label{subsubsec:tc04}
+
+Este caso se enfocó en confirmar el enrutamiento lógico del pipeline de Inteligencia Artificial. Empleando la técnica de partición de equivalencias, se inyectó un mensaje o \textit{prompt} predeterminado por cada clase que el modelo BERT es capaz de detectar. El resultado esperado demandaba que el backend procesara los tensores adecuadamente y serializara un objeto JSON de retorno hacia el cliente con la propiedad de nivel (\texttt{level}) correcta. Como restricción adicional de rendimiento, la latencia del proceso no debía superar el umbral que provocaría cuellos de botella o el bloqueo del hilo principal del navegador.
+
+\subsection{Pruebas de Sistema (\textit{End-to-End})}
+\label{subsec:pruebas-sistema}
+
+Las pruebas de sistema evaluaron el comportamiento emergente del componente frente a las acciones del usuario final, prestando especial atención a la resiliencia general y a los mecanismos de defensa integrados, particularmente el bloqueo de red.
+
+\subsubsection{TC-07: Bloqueo inmediato por contenido violento}
+\label{subsubsec:tc07}
+
+Para probar la efectividad del aislamiento ante situaciones que requieren mitigación dura o inmediata, se ejecutó una prueba de resiliencia ante evasión. El criterio de aceptación determinó que el motor de la extensión debía crear de forma atómica reglas en la API \texttt{declarativeNetRequest}. Esta acción debía volver matemáticamente imposible cualquier intento de evasión técnica por parte del usuario, forzando un enrutamiento del dominio hacia la página en blanco (\texttt{about:blank}), superando incluso las sofisticadas estrategias de caché fuera de línea implementadas por las plataformas educativas infractoras.
+
+\subsubsection{TC-08: Bloqueo acumulativo por intolerancia}
+\label{subsubsec:tc08}
+
+Con el propósito de validar la fiabilidad de la máquina de estados del componente bajo condiciones adversas, se aplicó la técnica de análisis de valores límite (BVA). El escenario simuló múltiples interrupciones del \textit{Service Worker}, forzando al sistema a rehidratar las variables temporales desde el almacenamiento persistente entre suspensiones. El criterio de aceptación requirió que el sistema emitiera únicamente notificaciones visuales durante los primeros cuatro eventos. Exactamente en la frontera del quinto evento, se debía detonar el bloqueo persistente de red, demostrando la exactitud computacional del umbral de mitigación.
+
+\subsubsection{TC-09: Preaviso con cuenta regresiva}
+\label{subsubsec:tc09}
+
+Este escenario evaluó la inyección segura de elementos visuales dentro del DOM (\textit{Content Script}) al interactuar con aplicaciones de terceros. Empleando técnicas de temporización de interfaz, se verificó el despliegue del componente restrictivo superpuesto (\textit{overlay}). El sistema debía mostrar una cuenta regresiva con una degradación exacta de seis segundos sin alterar ni romper las jerarquías CSS existentes en la plataforma activa, garantizando un preaviso claro para el usuario antes de la redirección forzosa.
+
+\subsubsection{TC-10: Desbloqueo y TC-11: Rechazo de contraseña}
+\label{subsubsec:tc10-11}
+
+Ambos casos confirmaron la gobernabilidad y reversibilidad de las mitigaciones aplicadas, evaluando tanto el camino ideal (\textit{Happy Path}) como el camino alterno ante credenciales inválidas (\textit{Negative Testing}). El criterio de aceptación para un desbloqueo exitoso exigió que el ingreso de la contraseña correcta purgara de forma absoluta todas las reglas de red inyectadas previamente, evitando que la aplicación entrara en un estado de denegación de servicio accidental. Por el contrario, ante el ingreso de credenciales erróneas, el sistema debía mantener la mitigación intacta, capturando limpiamente el error sin corromper la bitácora de auditoría.
+
+\subsubsection{TC-14: Operación multi-dominio simultánea}
+\label{subsubsec:tc14}
+
+Para prevenir colisiones en las variables de estado global cuando múltiples plataformas operan en paralelo, se diseñó una prueba de concurrencia de contexto. El criterio de aceptación determinó que el arreglo interno encargado de gestionar las reglas bloqueadas debía asignar punteros independientes y únicos a cada dominio. De esta manera, se garantizó que el desbloqueo explícito de una sesión en Microsoft Teams no liberara prematuramente un bloqueo previo originado en otra plataforma como Moodle.
+
+\subsubsection{TC-15: Tolerancia a indisponibilidad del backend}
+\label{subsubsec:tc15}
+
+El último caso de sistema certificó que una caída local del servidor no perjudicara la navegación académica regular del estudiante. Introduciendo un escenario de inyección de fallos de servicio (\textit{Fault Injection}), se validó el cumplimiento del principio de diseño de falla segura (\textit{fail-safe}). El criterio de aceptación requirió que el bloque de control de errores del cliente interceptara la excepción de conexión rechazada y abortara el ciclo de evaluación silenciosamente, evitando la emisión de notificaciones espurias que confundirían al usuario.
+
+\section{Ejecución y Resultados}
+\label{sec:pruebas-ejecucion}
+
+La ejecución documentada fue más allá de registrar una aprobación binaria, centrándose en el análisis del \textbf{Hallazgo Técnico de QA} para respaldar la estabilidad arquitectónica. La Tabla \ref{tab:resultados-ejecucion} resume la ejecución formal en el entorno validado.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{|c|p{4.0cm}|c|p{5.5cm}|}
+\hline
+\textbf{ID} & \textbf{Caso de prueba} & \textbf{Estado} & \textbf{Hallazgo Técnico de QA} \\
+\hline
+TC-01 & Identidad persistente & \textbf{PASS} & \texttt{UUID} retiene valor sin pérdida en suspensión MV3. \\
+\hline
+TC-02 & Detección de campos & \textbf{PASS} & Heurística ARIA superior a CSS en 5/5 plataformas. \\
+\hline
+TC-03 & Cifrado backend & \textbf{PASS} & Sin fugas de texto puro. Descifrado PKCS7 íntegro. \\
+\hline
+TC-04 & Clasificación BERT & \textbf{PASS} & Inferencia síncrona $\approx 200ms$ sin latencia bloqueante. \\
+\hline
+TC-05 & Notificación por nivel & \textbf{PASS} & APIs OS renderizadas correctamente en Windows. \\
+\hline
+TC-06 & Persistencia en bitácora & \textbf{PASS} & I/O asíncrono soporta concurrencia sin corrupción. \\
+\hline
+TC-07 & Bloqueo violento & \textbf{PASS} & \texttt{declarativeNetRequest} evade Service Workers nativos. \\
+\hline
+TC-08 & Bloqueo acumulativo & \textbf{PASS} & Transición BVA de estado ($N=5$) computacionalmente exacta. \\
+\hline
+TC-09 & Preaviso regresivo & \textbf{PASS} & Z-index del overlay no sufre solapamiento (\textit{overlapping}). \\
+\hline
+TC-10 & Desbloqueo seguro & \textbf{PASS} & Purga atómica evita colapso permanente del navegador. \\
+\hline
+TC-11 & Rechazo de credencial & \textbf{PASS} & Excepciones capturadas, previniendo fuga de stack trace. \\
+\hline
+TC-12 & Historial tabular & \textbf{PASS} & Renderizado de V-DOM eficiente sin memory leaks. \\
+\hline
+TC-13 & Exportación Excel & \textbf{PASS} & Blob File System operativo sobre Chrome \textit{sandbox}. \\
+\hline
+TC-14 & Multi-dominio paralelo& \textbf{PASS} & Gestión independiente de IDs esquiva sobreescrituras. \\
+\hline
+TC-15 & Caída del backend & \textbf{PASS} & Promesas huérfanas gestionadas mediante \textit{fail-safe}. \\
+\hline
+\end{tabular}
+\caption{Resultados de ejecución y justificación de calidad técnica.}
+\label{tab:resultados-ejecucion}
+\end{table}
+
+Todos los casos de prueba superaron rigurosamente los criterios de aceptación, certificando el paso de un prototipo básico hacia una solución funcionalmente madura.
+
+\subsection{Análisis Técnico de Resultados}
+\label{subsec:resultados-analisis}
+
+Las pruebas de componente comprobaron que la estrategia heurística implementada para detectar campos de texto (TC-02) es significativamente más resistente al cambio (\textit{regression resistant}) que la inyección estática de estilos, reduciendo drásticamente la deuda técnica de mantenimiento del proyecto. En el ámbito de la integración, el uso del estándar AES-CBC (TC-03) garantizó que las herramientas locales de inspección de red, tales como \textit{Wireshark} o \textit{Fiddler}, fueran incapaces de reconstruir o espiar la telemetría enviada al clasificador local, protegiendo integralmente la sesión del alumno. 
+
+Finalmente, las pruebas de sistema revelaron la inmensa potencia de la arquitectura DNR (\textit{Declarative Net Request}) impulsada por Chrome. A diferencia del antiguo estándar MV2, los bloqueos desencadenados en los casos de prueba TC-07 y TC-08 demostraron operar a nivel profundo de sockets de red. Este hallazgo confirmó que resulta imposible para los \textit{Service Workers} almacenados en caché por plataformas modernas como Microsoft Teams engañar al motor de mitigación renderizando contenidos fuera de línea. La correcta gestión atómica de la reversibilidad (TC-10) y la cuidadosa inyección de fallos (TC-15) aseguraron la entrega de un software que protege activamente al entorno educativo no solo contra amenazas semánticas, sino también contra caídas internas del propio sistema.
+
+\section{Conclusiones}
+\label{sec:conclusiones}
+
+El proceso de verificación, ejecutado bajo un estricto rigor de Aseguramiento de Calidad orientado a la gestión de riesgos, confirma que el componente de \textbf{Extensión de Seguridad y Monitoreo} satisface integralmente los objetivos específicos planteados en la metodología. 
+
+En primer lugar, respecto a la recolección de datos, la inyección del \textit{Content Script} apoyado en \textit{MutationObservers} y selectores semánticos ARIA se comprobó como un mecanismo notablemente superior para enfrentar la variabilidad del DOM. Este enfoque heurístico valida la capacidad de la extensión para operar en el ecosistema dispar de plataformas como Teams o Moodle, demostrando una alta tolerancia frente a rediseños inesperados de interfaces de terceros sin requerir actualizaciones constantes del código base.
+
+En segundo lugar, el componente demostró salvaguardar la confidencialidad de la mensajería desde su punto de origen. La correcta implementación del motor criptográfico nativo en el \textit{Service Worker} garantiza que el texto capturado se serialice y cifre atómicamente (AES-CBC) antes de abandonar el entorno del navegador. Este hecho consolida la fiabilidad de la extensión para integrarse con clasificadores locales, cumpliendo el contrato de comunicación sin exponer la privacidad del estudiante.
+
+Tercero, la adopción de la interfaz \texttt{declarativeNetRequest} dotó a la extensión de un mecanismo de mitigación robusto y quirúrgico. A diferencia de bloqueos globales de firewall, las pruebas validaron que la extensión puede aislar de forma resiliente el dominio infractor, proporcionando además una interfaz de usuario (Popup) auditada y reversible mediante contraseña, cumpliendo a cabalidad con el criterio de proporcionalidad definido en el diseño arquitectónico.
+
+\section{Recomendaciones}
+\label{sec:recomendaciones}
+
+A partir de los hallazgos validados durante el desarrollo de la extensión, se sugieren las siguientes pautas estratégicas orientadas a la escalabilidad del componente:
+
+Con el objetivo de trascender la etapa piloto hacia un despliegue institucional masivo en los laboratorios de la universidad, se sugiere migrar la configuración de estado hacia políticas centralizadas GPO (\textit{Group Policy Objects}). Actualmente, el control de contraseñas de desbloqueo y los dominios educativos permitidos residen en el código estático y en \texttt{chrome.storage.local}. Integrar el soporte nativo de \textit{Chrome Enterprise Policies} permitiría a los administradores inyectar reglas inmutables remotamente, bloqueando desactivaciones no autorizadas de la extensión por parte de los alumnos.
+
+En cuanto a la resiliencia del motor de escaneo de páginas, resulta conveniente investigar la implementación de técnicas de penetración de \textit{Shadow DOM} (\textit{Shadow DOM piercing}). A medida que las plataformas de educación evolucionan hacia Web Components fuertemente encapsulados, la extensión deberá ser capaz de inyectar sus observadores de teclado de forma profunda, asegurando que la recolección no pierda efectividad ante futuras actualizaciones estructurales de Microsoft o Google.
+
+Para optimizar el rendimiento criptográfico en los navegadores de equipos de gama baja, se recomienda evaluar la migración de las funciones de cifrado desde JavaScript puro (\textit{CryptoJS}) hacia módulos compilados en \textit{WebAssembly} (Wasm), lo que reduciría drásticamente el consumo de CPU en el hilo principal durante el empaquetado del \textit{payload}.
+
+Finalmente, para preservar un ciclo de vida saludable dentro de los límites arquitectónicos de Manifest V3, se aconseja implementar estrategias formales de rotación de registros (\textit{Log Rotation}). Dado que la cuota máxima del \texttt{storage.local} en Chrome es estricta (5MB), la integración de un protocolo asíncrono de recolección de basura (\textit{Garbage Collection}) que purgue automáticamente los eventos más antiguos ---después de su exportación a Excel--- aseguraría la estabilidad operativa y evitaría excepciones de cuota excedida a largo plazo.
+

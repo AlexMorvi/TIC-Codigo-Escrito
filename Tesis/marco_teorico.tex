@@ -1,0 +1,166 @@
+﻿% Marco teorico (Componente D: Extensión de seguridad y monitoreo)
+% Archivo independiente para incorporar en el documento principal.
+
+\section{Marco teórico}
+\label{sec:marco-teorico}
+
+La moderación de contenido en entornos educativos virtuales es relevante para preservar un clima de aprendizaje seguro y reducir riesgos asociados a acoso, discriminación y violencia verbal \cite{fortuna2018survey}. En escenarios de comunicación mediada por computador, el intercambio ocurre con alta velocidad, bajo costo de publicación y con barreras reducidas para producir y difundir mensajes, lo que incrementa la probabilidad de exposición a lenguaje abusivo \cite{fortuna2018survey}. Desde una perspectiva de diseño de sistemas, este contexto introduce un desafío práctico: los incidentes pueden suceder dentro de plataformas web de terceros y, aun cuando exista voluntad institucional de mitigación, no siempre se cuenta con control para modificar el código o el servidor de dichas plataformas.
+
+En el marco de este \textit{Trabajo de Integración Curricular (TIC)}, se requiere una solución que sea técnicamente viable, reproducible y que mantenga un alcance controlado, de manera que pueda evaluarse con evidencia.
+
+En consecuencia, un sistema orientado a la prevención debe resolver una cuestión central: \textbf{¿cómo observar y evaluar la entrada de texto en aplicaciones web reales} sin depender de modificaciones del proveedor de la plataforma? Esta pregunta conduce a requisitos técnicos y de seguridad que condicionan el componente a desarrollar: (i) debe operar \textit{en el navegador} donde ocurre la interacción, (ii) debe funcionar en interfaces heterogéneas y dinámicas, (iii) debe comunicarse con un servicio externo para clasificar y conservar evidencia, y (iv) debe hacerlo respetando principios de minimización y protección de datos.
+
+Este marco teórico desarrolla la sustentación de la solución de forma progresiva (de menos a más): inicia con antecedentes y alternativas existentes, formula criterios de selección, y finalmente justifica las decisiones de diseño mínimas del componente del lado del cliente. El alcance se limita a los elementos que sustentan: (i) escaneo de páginas, (ii) captura de entrada, (iii) comunicación segura con un servidor de clasificación, (iv) gestión de identificadores de instalación y (v) registro y exportación de eventos. La discusión del modelo de IA (entrenamiento, corpus y métricas de evaluación) se trata fuera de este capítulo.
+
+\subsection{Antecedentes: enfoques de moderación y filtrado aplicables al contexto}
+\label{subsec:antecedentes}
+
+La moderación automática de texto se ha abordado de dos formas dominantes en sistemas reales. Aunque el objetivo final puede variar (seguridad, cumplimiento, convivencia o salud digital), ambas líneas permiten establecer un punto de comparación para justificar una propuesta aplicada a plataformas educativas.
+
+En términos generales, la decisión clave es \textbf{dónde ubicar el control}: en la infraestructura central (servidor/plataforma) o en el borde (cliente/usuario). Cada alternativa distribuye de forma distinta el costo de integración, la capacidad de auditoría y el riesgo operativo.
+\begin{itemize}
+    \item \textbf{Moderación centralizada (servidor/plataforma)}: la plataforma integra un servicio de detección y toma decisiones en el backend. Este enfoque facilita control, actualización del clasificador y auditoría, pero requiere acceso al sistema y cambios del proveedor. Un ejemplo ampliamente citado de servicio de puntuación de toxicidad es \textit{Perspective API} \cite{perspectiveapi}.
+    \item \textbf{Moderación en el borde (cliente)}: herramientas del lado del usuario (extensiones o filtros locales) aplican políticas sin necesidad de modificar la plataforma. Aunque el objetivo puede ser distinto (p.
+    ej., publicidad o privacidad), proyectos como \textit{uBlock Origin} ilustran que es viable interceptar y modificar comportamiento/recursos de la experiencia web desde el navegador bajo un modelo controlado \cite{ublockorigin}.
+\end{itemize}
+
+Para un TIC de carácter aplicado, este antecedente es relevante porque delimita el espacio de solución: si no se asume control sobre la plataforma, el componente del lado del cliente aparece como una vía razonable para instrumentar observación de entrada y retroalimentación al usuario. A su vez, mantener un servidor externo para clasificación y registro permite centralizar la lógica, facilitar cambios controlados del sistema y habilitar evidencia persistente para análisis posterior.
+
+\subsection{Criterios de selección del mecanismo de captura}
+\label{subsec:criterios-captura}
+
+Para monitorear texto en tiempo real en plataformas web, el mecanismo de captura debe cumplir, como mínimo, los siguientes criterios:
+\begin{itemize}
+    \item \textbf{Observabilidad en contexto}: capacidad de observar la interacción donde efectivamente se redactan y envían mensajes (la sesión del navegador).
+    \item \textbf{Generalidad}: operar en múltiples dominios y plataformas sin requerir integraciones específicas por proveedor.
+    \item \textbf{Gobernanza local}: mantener estado operativo local, registros y un identificador de instalación para trazabilidad.
+    \item \textbf{Interoperabilidad}: comunicarse con un servicio externo responsable de clasificación y persistencia.
+\end{itemize}
+
+En el marco de un TIC, estos criterios además deben ser compatibles con restricciones prácticas: el equipo no controla la infraestructura de terceros, el despliegue debe ser reproducible, y el riesgo de privacidad debe minimizarse.
+
+En este sentido, alternativas como integrar módulos específicos en cada plataforma suelen ser inviables cuando no existe acceso al código del proveedor o cuando los términos de uso impiden instrumentación interna. En el extremo opuesto, enfoques a nivel de sistema operativo (p.
+ej., captura global de teclado) incrementan el riesgo de capturar información fuera del objetivo (por ejemplo, credenciales o comunicación no relacionada), lo que excede el alcance y los principios de minimización de un prototipo académico.
+
+En este escenario, una \textbf{extensión de navegador} satisface los criterios anteriores con fricción reducida: opera en el mismo entorno donde ocurre la interacción usuario--plataforma, se instala sin intervenir el servidor de terceros y se rige por un modelo explícito de permisos \cite{mdnwebextensions,chromeextensions}. Desde la teoría de protección de sistemas, esta decisión también es coherente con el principio de mínimo privilegio y con la minimización del tratamiento de datos: se restringen capacidades y alcance operacional a lo estrictamente necesario para el objetivo de seguridad \cite{saltzer1975protection,gdpr2016}.
+
+\subsection{Modelo de extensiones: permisos, aislamiento y módulos}
+\label{subsec:modelo-extensiones}
+
+Las extensiones modernas se estructuran en módulos con responsabilidades diferenciadas, lo que favorece la separación de preocupaciones y mejora la mantenibilidad. De acuerdo con la documentación de WebExtensions/Chrome Extensions, se distinguen típicamente: \textit{content scripts} que interactúan con el DOM de una página; un proceso o \textit{script de fondo} que coordina lógica, almacenamiento y comunicación; y componentes de interfaz (por ejemplo, \textit{popup} y \textit{options}) para control y visualización \cite{mdnwebextensions,chromeextensions}. Esta separación no es solo organizativa: también permite aislar el código que opera dentro del contexto de una página (más expuesto a cambios y a contenido no confiable) del código que administra red, estado y persistencia.
+
+Bajo este modelo, el diseño propuesto del componente se justifica por responsabilidades:
+\begin{itemize}
+    \item el \textit{content script} observa eventos del usuario, identifica entradas de texto y extrae el contenido relevante;
+    \item el \textit{background} centraliza el estado operativo, la lógica de comunicación y los controles de seguridad (por ejemplo, cifrado), además del registro y la notificación;
+    \item la interfaz (popup/opciones) permite gobernanza mediante desbloqueo autorizado, consulta de evidencia y exportación de registros.
+\end{itemize}
+
+Desde la perspectiva de seguridad, el modelo se apoya en permisos declarativos y aislamiento entre contextos. En consecuencia, una extensión debe aplicar el \textit{principio de mínimo privilegio} (solicitar únicamente permisos necesarios para el objetivo), validar la mensajería interna y reforzar políticas como \textit{Content Security Policy} para reducir riesgos de inyección o exposición \cite{chromeextensions,owasptop10,saltzer1975protection}. Para una solución orientada a monitoreo de texto, esto es especialmente importante: el componente manipula entradas potencialmente sensibles y ejecuta lógica en páginas de terceros, por lo que el diseño debe reducir superficies de ataque y evitar mecanismos que introduzcan riesgos innecesarios.
+
+\subsection{Arquitectura dirigida por eventos y consistencia de estado en MV3}
+\label{subsec:eventos-mv3}
+
+El paradigma de extensiones bajo Manifest V3 introduce una condición arquitectónica relevante: el proceso de fondo opera como \textit{service worker} con ciclo de vida no permanente. En términos de teoría de diseño de sistemas reactivos, esto obliga a desacoplar las responsabilidades mediante eventos y a evitar supuestos de memoria residente entre interacciones \cite{chromeextensions,chromeserviceworkerlifecycle}.
+
+Por esta razón, la coordinación entre captura de datos, decisiones de control y persistencia se justifica mediante dos principios: (i) \textbf{mensajería asíncrona} entre contextos con responsabilidades distintas (página y extensión), y (ii) \textbf{estado persistente explícito} para sostener continuidad operativa pese a reinicios del ciclo de vida del proceso de fondo \cite{chromestorageapi,chromeserviceworkerlifecycle}. Este fundamento no depende de una implementación particular; responde a restricciones estructurales del modelo MV3 y orienta cualquier solución que requiera trazabilidad y comportamiento consistente en el tiempo.
+
+\subsection{Escaneo de páginas y detección de la superficie de entrada}
+\label{subsec:escaneo}
+
+El escaneo de páginas responde a una necesidad técnica: las plataformas web presentan interfaces heterogéneas y dinámicas, y además evolucionan sin notificación al usuario final. En aplicaciones modernas (incluyendo aplicaciones de página única), la navegación puede ocurrir sin recarga completa del documento, y los elementos interactivos pueden ser generados o reemplazados dinámicamente.
+
+Por ello, el componente del lado del cliente debe resolver dos tareas previas a la captura: (i) \textbf{identificar contexto} (por ejemplo, inferir la plataforma o el escenario a partir de la URL o del dominio) y (ii) \textbf{detectar la superficie de entrada} donde se redactan mensajes. Esta identificación contextual permite aplicar reglas específicas (si existen) y, al mismo tiempo, registrar metadatos mínimos que ayuden a la trazabilidad del evento.
+
+En la Web, el texto puede ingresarse mediante \texttt{input}, \texttt{textarea} y editores ricos basados en \texttt{contenteditable}. En un prototipo que debe operar en múltiples sitios, una estrategia robusta evita depender exclusivamente de selectores frágiles y prioriza heurísticas generalizables (tipo de elemento, atributo editable, elemento activo y atributos de accesibilidad). Adicionalmente, como muchas interfaces se renderizan bajo navegación interna o cambios dinámicos, la observación de mutaciones del DOM permite detectar controles y cambios relevantes sin asumir estructura estática \cite{mdnwebextensions}. Esta decisión se justifica porque reduce la dependencia a implementaciones específicas y permite que el componente mantenga funcionalidad básica aun cuando cambie el marcado de la plataforma.
+
+\subsection{Captura de entrada: eventos y momento de envío}
+\label{subsec:captura}
+
+La captura debe equilibrar dos objetivos que suelen entrar en tensión: \textbf{oportunidad} (capturar y evaluar antes de que el mensaje se publique) y \textbf{usabilidad} (no interrumpir el flujo del usuario con fricción excesiva). En un escenario real, una intervención demasiado temprana o frecuente puede degradar la experiencia, mientras que una intervención tardía puede perder efectividad.
+
+Por ello, resulta razonable observar eventos de teclado (por ejemplo, \texttt{keyup}) para mantener una representación del texto en edición, y disparar la clasificación ante señales asociadas al envío, como la tecla \texttt{Enter} o un clic en un control asociado a \textit{send/publicar} \cite{mdnwebextensions}. Esta estrategia tiene dos ventajas: (i) aproxima la evaluación al momento de decisión (enviar o no enviar) y (ii) reduce llamadas innecesarias al servidor, concentrándolas en instantes de mayor relevancia.
+
+En interfaces modernas, el control de envío puede estar implementado como \texttt{button}, elementos con \texttt{role="button"} o iconos; además, puede existir más de un control accionable en pantalla. Por ello, la detección basada en atributos (texto visible, \texttt{aria-label}, \texttt{data-icon}) reduce dependencia a un HTML específico y mejora la portabilidad del prototipo.
+
+Al mismo tiempo, la captura debe considerar \textbf{minimización de datos}: recolectar únicamente el fragmento necesario para clasificación, evitar persistir texto en claro en más puntos de los necesarios y limitar la exposición a registros estrictamente requeridos por trazabilidad. En la práctica, esto se traduce en decisiones de diseño como: no capturar entradas fuera del contexto objetivo, no mantener historiales de texto completos cuando no aportan a la evaluación, y conservar únicamente metadatos (tiempo, plataforma y nivel) cuando el caso de uso lo permita.
+
+\subsection{Fundamentos de clasificación automática de texto como servicio}
+\label{subsec:clasificacion-servicio}
+
+La detección de lenguaje abusivo en texto se enmarca en el problema de \textbf{clasificación automática de lenguaje ofensivo}, ampliamente estudiado en la literatura de PLN \cite{fortuna2018survey,davidson2017automated,waseem2016racism}. Desde una perspectiva de ingeniería, esta tarea requiere un modelo que asigne una etiqueta semántica a una entrada textual y, de ser posible, un valor de confianza para soportar decisiones posteriores.
+
+En la evolución de técnicas de clasificación, los enfoques basados en representaciones distribucionales y arquitecturas profundas han demostrado mejoras frente a aproximaciones puramente léxicas en escenarios de lenguaje natural complejo \cite{joulin2016fasttext,devlin2019bert,vaswani2017attention}. Este fundamento justifica que la lógica de inferencia se trate como una capacidad especializada del sistema y no como una regla rígida embebida en el cliente.
+
+Bajo esta premisa, la separación entre cliente de captura e inferencia en servicio externo responde a criterios teóricos de modularidad y mantenibilidad: el cliente se concentra en observación contextual y gobernanza local, mientras que el servicio centraliza la lógica de clasificación, la evolución del modelo y la trazabilidad de resultados. Esta partición reduce acoplamiento entre interfaz y analítica, y facilita validar cambios del clasificador sin alterar el mecanismo de captura.
+
+\subsection{Comunicación cliente--servidor: contrato y control del flujo}
+\label{subsec:comunicacion}
+
+Una arquitectura cliente--servidor permite separar responsabilidades: el cliente (extensión) realiza captura, control de estado y notificación; el servidor ejecuta la clasificación y conserva evidencia persistente. Esta separación es adecuada cuando se busca centralizar el clasificador, facilitar su actualización y mantener un contrato explícito de comunicación (endpoints o rutas) para registro y auditoría.
+
+Desde la ingeniería de software, un contrato explícito permite definir con claridad qué información viaja, en qué momento y bajo qué controles (autenticación, cifrado, control de errores). Para el componente, esto implica diseñar mensajes con payload acotado (texto o representación cifrada) y metadatos mínimos (contexto/plataforma, marca temporal e identificador de instalación), evitando transportar información no necesaria para el objetivo del sistema.
+
+La mensajería interna entre \textit{content script} y \textit{background} es un patrón recomendado: reduce acoplamiento entre DOM y red, y centraliza el manejo de errores y almacenamiento \cite{mdnwebextensions,chromeextensions}. Esto es útil para el TIC porque facilita la trazabilidad del flujo (captura $\rightarrow$ solicitud $\rightarrow$ respuesta $\rightarrow$ registro/notificación) y permite introducir controles (por ejemplo, estado operativo, políticas de mitigación o manejo de fallos) en un único punto.
+
+\subsection{Mitigación proporcional y políticas declarativas de control}
+\label{subsec:mitigacion-proporcional}
+
+En sistemas de seguridad aplicados a interacción humana, la mitigación no solo debe ser efectiva; también debe ser \textbf{proporcional} al evento y acotada al contexto donde ocurre. Desde esta perspectiva, una intervención selectiva sobre el dominio asociado al incidente resulta teóricamente más adecuada que un corte global de conectividad, ya que reduce impacto colateral sobre actividades no relacionadas y mantiene continuidad de tareas legítimas.
+
+Este criterio se alinea con el principio de mínimo privilegio y con controles de seguridad que promueven \textit{least functionality}: activar únicamente las capacidades de restricción requeridas por la política definida \cite{saltzer1975protection,nist80053r5}. En el ecosistema de extensiones Chromium, las reglas declarativas de red constituyen un mecanismo consistente con ese enfoque, porque desplazan el control al motor de políticas del navegador y restringen la decisión de bloqueo a condiciones formalizadas \cite{chromednrapi}.
+
+De forma complementaria, la gobernanza del riesgo requiere \textbf{reversibilidad y trazabilidad}: cualquier medida de mitigación debe poder retirarse bajo reglas de autorización y dejar evidencia verificable para auditoría posterior. Este principio es coherente con las prácticas de gestión de eventos y registros de seguridad \cite{nist80092}.
+
+\subsection{Comunicación segura: cifrado, gestión de llaves y limitaciones}
+\label{subsec:seguridad}
+
+El texto procesado puede ser sensible (p.
+ej., mensajes entre estudiantes o docentes). Por tanto, la comunicación debe proteger \textbf{confidencialidad} y, en la medida de lo posible, \textbf{integridad}. En términos de referencia, la protección base en sistemas web es HTTPS/TLS, que provee confidencialidad, integridad y autenticación del servidor \cite{rfc8446}; OWASP recomienda su uso consistente \cite{owasptlscs}. En entornos académicos locales, donde el intercambio puede limitarse al canal de \textit{loopback}, es razonable incorporar cifrado a nivel de aplicación como una capa adicional de defensa, sin sustituir el control de transporte recomendado para escenarios de despliegue ampliado.
+
+En un prototipo de esta naturaleza, el cifrado a nivel de aplicación cumple el rol principal de protección de contenido antes del envío al servicio de clasificación. AES es un estándar ampliamente aceptado y definido por NIST \cite{nistfips197}. Para el cifrado simétrico por mensaje, los modos de operación se especifican formalmente (por ejemplo, CBC) \cite{nist80038a}. El uso de un IV aleatorio por mensaje es un requisito técnico para evitar patrones deterministas: sin IV, textos iguales producirían el mismo cifrado bajo la misma llave, filtrando información.
+
+Una consideración teórica importante es que \textbf{AES-CBC no autentica el mensaje}: un adversario con capacidad de modificación podría alterar el ciphertext y provocar cambios no detectados si no existe un mecanismo de autenticación asociado. Si se requiere integridad frente a manipulación activa, deben incorporarse mecanismos de autenticación (por ejemplo, HMAC) o emplearse modos autenticados como AES-GCM \cite{nist80038d}. En un despliegue fuera de entorno local, el transporte del payload debe complementarse con TLS para reducir exposición frente a ataques de intermediario \cite{rfc8446,owasptlscs}. [DATO PENDIENTE: habilitar endpoint HTTPS en el entorno de ejecución y validar certificados para la integración extensión-servidor].
+
+Finalmente, la gestión de llaves en un prototipo debe explicitarse como una decisión con límites: si bien una llave simétrica por instalación habilita cifrado eficiente, un despliegue real requiere políticas de rotación, revocación y almacenamiento seguro. Estas consideraciones son pertinentes para el TIC porque demuestran comprensión del problema de seguridad más allá del algoritmo de cifrado, conectando la teoría con la factibilidad operativa.
+
+\subsection{Identificador de instalación: trazabilidad y privacidad}
+\label{subsec:identificadores}
+
+La generación de un identificador único por instalación permite correlacionar eventos a lo largo del tiempo (por ejemplo, asociar llaves y registros). En términos conceptuales, un identificador tipo UUID es un enfoque común para identificar instalaciones sin acceder a atributos físicos del hardware \cite{rfc4122}. Dado que el navegador restringe el acceso a identificadores de hardware por privacidad, este enfoque es coherente con prácticas de minimización y evita introducir dependencias a atributos personales o biométricos.
+
+En cualquier sistema de monitoreo, un identificador persistente facilita correlación, pero también puede habilitar perfilamiento si se usa sin control. Por ello, debe tratarse como dato sensible: limitar su uso a fines de seguridad/evaluación, proteger su transmisión y definir políticas de retención. A nivel de diseño, esto sugiere que el identificador sea \textit{pseudónimo} (no directamente atribuible a una persona), que su almacenamiento sea local y que su intercambio con el servidor se limite al mínimo necesario para el funcionamiento del sistema, en coherencia con principios de minimización de datos \cite{gdpr2016}.
+
+\subsection{Registro, evidencia e integración con exportación}
+\label{subsec:logs}
+
+El registro de eventos es un elemento central para (i) auditoría y evaluación de un sistema de seguridad, y (ii) facilitar visualización y análisis posterior. En el contexto del TIC, además, el registro es el mecanismo que permite sustentar resultados: sin evidencia, no es posible discutir frecuencia de incidentes, respuesta del sistema o consistencia del comportamiento.
+
+NIST describe la gestión de logs como práctica esencial para seguridad operativa, destacando la necesidad de equilibrar trazabilidad, retención y control de acceso \cite{nist80092}. Este marco es pertinente porque el componente no solo detecta eventos; también debe registrar lo suficiente para permitir reconstrucción y análisis (qué ocurrió, cuándo, en qué contexto), sin convertir el registro en una nueva fuente de exposición de datos sensibles.
+
+Bajo este marco, es útil distinguir dos niveles complementarios, alineados con la separación cliente--servidor:
+\begin{itemize}
+    \item \textbf{Registro local en el cliente}: almacenamiento en el navegador para renderizar una tabla de eventos y permitir exportación (por ejemplo, a Excel). Este nivel habilita al usuario a revisar incidentes sin depender del servidor.
+    \item \textbf{Registro persistente en el servidor}: almacenamiento en una base de datos (p. ej., SQLite) con metadatos y un hash con \textit{salt} como verificación básica de integridad de registro. La idea de hash no sustituye un esquema criptográfico de auditoría completo, pero aporta una medida verificable de detección de cambios a posteriori.
+\end{itemize}
+
+La exportación de evidencia (archivos tabulares) debe tratarse como dato sensible: puede contener texto y metadatos de incidentes; por lo tanto, requiere medidas de almacenamiento seguro y control de acceso \cite{nist80092}. Para fines académicos, la exportación es valiosa porque facilita análisis fuera del sistema (estadística descriptiva, trazabilidad por plataforma y revisión manual), pero debe implementarse y documentarse como una capacidad con responsabilidad: su uso debe estar acotado al objetivo del proyecto.
+
+\subsection{Síntesis: por qué la extensión es la solución del componente}
+\label{subsec:sintesis}
+
+Los antecedentes muestran que la moderación automática suele integrarse en servicios centralizados (por ejemplo, APIs de toxicidad) \cite{perspectiveapi}, mientras que herramientas del lado del usuario demuestran viabilidad de aplicar políticas sobre la experiencia web mediante extensiones \cite{ublockorigin}. A partir de estos antecedentes, se configura un enfoque híbrido: instrumentación en el cliente (para observar y notificar en contexto) y centralización en el servidor (para clasificar y conservar evidencia de forma consistente).
+
+Con base en la documentación de WebExtensions/Chrome Extensions \cite{mdnwebextensions,chromeextensions}, es técnicamente viable implementar en el navegador: escaneo de páginas, detección de superficies de entrada, captura basada en eventos, persistencia de estado local \cite{chromestorageapi,chromeserviceworkerlifecycle} y mitigación por dominio mediante reglas declarativas \cite{chromednrapi}. Estas capacidades responden directamente al criterio de generalidad (múltiples plataformas sin integración por proveedor) y a la necesidad de operar en interfaces dinámicas.
+
+La comunicación cliente--servidor permite encapsular la clasificación y el registro persistente, además de delimitar un contrato claro de intercambio de datos. En seguridad, la criptografía estándar (AES y modos definidos por NIST) ofrece una base sólida para implementar defensa en profundidad en el prototipo local \cite{nistfips197,nist80038a}; para despliegues fuera de loopback, TLS constituye el control de transporte recomendado \cite{rfc8446}. Finalmente, el registro y exportación de eventos se fundamenta en prácticas de gestión de logs \cite{nist80092}, lo que habilita auditoría y evaluación del prototipo con evidencia verificable.
+
+Por lo tanto, el mecanismo elegido para implementar el componente de captura, monitoreo, registro y exportación en plataformas web es una \textbf{extensión de navegador}, ya que opera en el mismo entorno donde se produce la interacción usuario-plataforma, no depende de modificaciones del proveedor y permite integrar controles de seguridad, trazabilidad y notificación de manera incremental.
+
+% Bibliografía vía BibTeX (archivo .bib en la raíz del proyecto)
+% Nota: el estilo puede estar definido en el documento principal; si ya existe, elimina una de las dos líneas.
+\bibliographystyle{plainnat}
+\bibliography{referencias}
+
+
+

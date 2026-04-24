@@ -1,4 +1,4 @@
-# Sistema de Bloqueo de Internet - Guía de Instalación y Uso
+# Sistema de Detección y Bloqueo de Contenido Abusivo
 
 ## Proyecto Académico - Escuela Politécnica Nacional
 **Desarrollo de un prototipo para bloquear contenido abusivo en plataformas educativas en línea**
@@ -7,12 +7,12 @@
 
 ## 📋 Descripción General
 
-Este sistema bloquea temporalmente el acceso a internet cuando detecta contenido abusivo en plataformas educativas:
+Este sistema bloquea temporalmente el acceso a la plataforma infractora cuando detecta contenido abusivo mientras el usuario escribe en plataformas educativas:
 - **Violencia**: Bloqueo inmediato al primer mensaje violento detectado
 - **Sexismo**: Bloqueo después de 5 mensajes sexistas acumulados
 - **Registro completo**: Todas las acciones quedan registradas en base de datos para auditoría
 
-Etiquetas actuales que devuelve el servidor:
+Etiquetas que devuelve el servidor:
 - `No Offensive`
 - `Humor and Offensive Comments`
 - `Sexism`
@@ -20,37 +20,32 @@ Etiquetas actuales que devuelve el servidor:
 
 ---
 
-## ⚙️ Cómo Funciona (Seguro y Transparente)
+## ⚙️ Cómo Funciona
 
-El sistema utiliza **Windows Firewall** de manera legítima:
+El bloqueo se realiza **directamente desde la extensión del navegador** usando la API nativa `chrome.declarativeNetRequest`. No requiere permisos de administrador, no modifica el sistema operativo y es compatible con todos los navegadores basados en Chromium (Chrome, Edge, Brave, Opera, Vivaldi).
 
-1. **Detección**: La extensión detecta contenido ofensivo usando IA
-2. **Clasificación**: El servidor clasifica el mensaje (`No Offensive`, `Humor and Offensive Comments`, `Sexism`, `Violence`)
-3. **Acción**: Si se cumplen las reglas, se ejecuta el bloqueo
-4. **Firewall**: Script PowerShell crea una regla en Windows Firewall para bloquear internet
-5. **Auditoría**: Todas las acciones se registran en la base de datos
+1. **Detección**: La extensión monitorea los mensajes escritos en las plataformas soportadas
+2. **Clasificación**: El texto se cifra (AES-256) y se envía al servidor local para clasificación
+3. **Acción**: Si se cumplen las reglas, la extensión bloquea únicamente el dominio infractor
+4. **Bloqueo**: Se crea una regla `declarativeNetRequest` que bloquea navegación al dominio + se redirigen los tabs abiertos a `about:blank`
+5. **Auditoría**: Todas las acciones se registran en la base de datos del servidor
 
-### Regla de Firewall
-- **Nombre**: `EPN_ContentFilter_BlockAll`
-- **Tipo**: Regla de salida (Outbound)
-- **Acción**: Bloquear tráfico hacia internet
-- **Alcance**: Solo tráfico remoto (no afecta red local)
+### Reglas de bloqueo
+- Solo se bloquea el **dominio específico** donde ocurrió la infracción (no todo el internet)
+- Se pueden bloquear varios dominios simultáneamente
+- El bloqueo persiste hasta que el supervisor introduce la contraseña en el popup
 
 ---
 
 ## 🔧 Requisitos Previos
 
 ### 1. Sistema Operativo
-- Windows 10/11 (con PowerShell 5.1+)
+- Windows, macOS o Linux (no se requieren permisos de administrador)
 
-### 2. Permisos
-- **Administrador**: Los scripts de firewall requieren permisos de administrador
-- El usuario será notificado mediante UAC (User Access Control)
-
-### 3. Software
+### 2. Software
 - Python 3.10+ con entorno virtual configurado
-- Node.js (para compilar la extensión)
-- Navegador Chrome/Edge
+- Node.js 16+ (para compilar la extensión)
+- Navegador basado en Chromium (Chrome, Edge, Brave, Opera, Vivaldi)
 
 ---
 
@@ -77,14 +72,14 @@ El servidor debe estar corriendo en `http://localhost:5000`
 #### Nota sobre el tokenizer (primer arranque)
 El servidor carga el modelo local desde `./modelo_local`. Si faltan archivos del tokenizer en esa carpeta, el servidor **descargará** un tokenizer base (por defecto `dccuchile/bert-base-spanish-wwm-cased`) y lo guardará en `./modelo_local`.
 
-- Si vas a probar el bloqueo de internet, **arranca el servidor al menos una vez con internet disponible** para que el tokenizer pueda “bootstrapearse”.
+- **Arranca el servidor al menos una vez con internet disponible** para que el tokenizer pueda descargarse si hace falta.
 - Puedes cambiar el tokenizer con la variable de entorno `TOKENIZER_MODEL`.
 
 ### Paso 2: Compilar la Extensión
 
 ```powershell
 # Navegar a la carpeta de la extensión
-cd "\Aplicacion\extension-social"
+cd extension-social
 
 # Instalar dependencias
 npm install
@@ -93,15 +88,17 @@ npm install
 npm run build
 ```
 
-### Paso 3: Cargar la Extensión en Chrome
+### Paso 3: Cargar la Extensión en el navegador
 
-1. Abrir Chrome/Edge
-2. Ir a `chrome://extensions/` o `edge://extensions/`
+1. Abrir Chrome / Edge / Brave / Opera / Vivaldi
+2. Navegar a la página de extensiones (ej. `chrome://extensions/`, `edge://extensions/`)
 3. Activar **"Modo de desarrollador"**
 4. Clic en **"Cargar extensión sin empaquetar"**
 5. Seleccionar la carpeta: `extension-social` (la que contiene `manifest.json`)
 
-> Importante: `npm run build` genera los bundles en `extension-social/dist`, pero Chrome/Edge debe cargar la carpeta raíz porque ahí están `manifest.json`, `popup.html`, `options/`, `icons/`, etc.
+> Importante: `npm run build` genera los bundles en `extension-social/dist/`, pero el navegador debe cargar la carpeta raíz porque ahí están `manifest.json`, `popup.html`, `options/`, `icons/`, etc.
+
+> Después de cualquier cambio en `src/`, ejecutar `npm run build` y pulsar **"Actualizar"** en la página de extensiones.
 
 ---
 
@@ -110,41 +107,42 @@ npm run build
 ### Funcionamiento Automático
 
 1. **Activar la extensión**: Usar el interruptor en el popup de la extensión
-2. **Navegar**: Ingresar a plataformas educativas (Moodle, Teams, Google Classroom, etc.)
+2. **Navegar**: Ingresar a las plataformas educativas soportadas
 3. **Escribir**: El sistema monitorea automáticamente los mensajes
-4. **Notificaciones**: Recibirás alertas sobre el nivel de agresividad detectado
+4. **Notificaciones**: Se muestran alertas sobre el nivel de agresividad detectado
 
-### Bloqueo de Internet
+### Plataformas monitoreadas
+
+| Plataforma | Dominios |
+|---|---|
+| EPN | `*.epn.edu.ec` |
+| Moodle | `moodle.epn.edu.ec` |
+| Microsoft Teams | `teams.microsoft.com`, `teams.cloud.microsoft` |
+| Google Meet | `meet.google.com` |
+| Google Classroom | `classroom.google.com` |
+| Zoom | `*.zoom.us` |
+
+### Bloqueo de dominio
 
 Cuando se detecta contenido que cumple las reglas:
 
-1. Se mostrará una **notificación de Windows**
-2. Aparecerá un cuadro de **UAC solicitando permisos de administrador**
-3. El usuario debe **aprobar la acción** para que el bloqueo se ejecute
-4. Internet quedará bloqueado hasta que se desbloquee manualmente
+1. Aparece una **alerta con cuenta regresiva** en la página infractora
+2. La extensión crea una **regla de bloqueo** para el dominio usando `chrome.declarativeNetRequest`
+3. Todos los tabs abiertos del dominio infractor se redirigen a `about:blank`
+4. Se muestra una **notificación del navegador**
+5. El popup de la extensión muestra la sección de desbloqueo
 
-### Desbloquear Internet Manualmente
+> No se requieren permisos de administrador. El bloqueo es solo a nivel del navegador.
 
-#### Opción 1: Endpoint del Servidor
-```powershell
-# Desde PowerShell o terminal
-curl -X POST http://localhost:5000/unblock-internet -H "Content-Type: application/json" -d '{}'
-```
+### Desbloquear manualmente
 
-#### Opción 2: Script Directo
-```powershell
-# Ejecutar como administrador
-powershell -ExecutionPolicy Bypass -File "Aplicacion\scripts\unblockInternet.ps1"
-```
+Desde el **popup de la extensión** (clic en el ícono):
 
-#### Opción 3: Firewall de Windows (Manual)
-1. Abrir **Windows Defender Firewall con seguridad avanzada**
-2. Ir a **Reglas de salida**
-3. Buscar la regla: `EPN_ContentFilter_BlockAll`
-4. Clic derecho → **Eliminar regla**
+1. Introducir la contraseña de supervisor
+2. Pulsar **"Desbloquear"** o presionar `Enter`
+3. Se eliminan todas las reglas de bloqueo activas
 
-#### Opción 4: Desde el popup de la extensión
-Si el bloqueo se ejecutó desde la extensión, el popup muestra una sección de desbloqueo con contraseña. La contraseña está hardcodeada para la demo (ver `extension-social/src/background.js`) y se recomienda cambiarla antes de usar en un entorno real.
+> Contraseña actual: `P@ssw0rd` (definida en `extension-social/src/background.js`). Cambiarla antes de un entorno real.
 
 ---
 
@@ -159,11 +157,11 @@ Base URL: `http://localhost:5000`
 - `POST /classify` → Clasifica texto cifrado.
   - Body: `{ text: <hex>, iv: <hex>, platform, deviceId }`
   - Response: `{ level, probability }`
-- `POST /block-internet` → Ejecuta `scripts/blockInternet.ps1` elevando permisos (UAC).
+- `POST /block-internet` → Registra el bloqueo en la base de datos (solo auditoría; el bloqueo real lo ejecuta la extensión).
   - Body opcional: `{ deviceId, reason }`
-- `POST /unblock-internet` → Ejecuta `scripts/unblockInternet.ps1` elevando permisos (UAC).
+- `POST /unblock-internet` → Registra el desbloqueo en la base de datos (solo auditoría).
   - Body opcional: `{ deviceId, reason }`
-- `POST /reset-counter` → Resetea un contador interno del servidor (actualmente no es necesario para el flujo principal; el contador de sexismo se gestiona en la extensión).
+- `POST /reset-counter` → Resetea un contador interno del servidor.
 
 ---
 
@@ -197,40 +195,28 @@ Registra todos los mensajes clasificados:
 - `salt`: Salt aleatorio usado para el hash
 - `hash`: Hash SHA-256 para verificar integridad
 
-### Logs de PowerShell
-
-Ubicación: `scripts/firewall_actions.log`
-
-Contiene registro detallado de cada acción de firewall:
-```
-[2026-01-18 15:30:45] =========================================
-[2026-01-18 15:30:45] Iniciando bloqueo de internet...
-[2026-01-18 15:30:45] Creando nueva regla de firewall...
-[2026-01-18 15:30:46] Regla de firewall creada exitosamente
-[2026-01-18 15:30:46] ÉXITO: Internet bloqueado correctamente
-```
-
 ---
 
 ## 🔒 Seguridad y Consideraciones
 
 ### ✅ Aspectos Seguros
-- **Transparente**: Usuario es notificado de cada acción
-- **Requiere autorización**: UAC solicita aprobación del administrador
-- **Auditable**: Todo queda registrado en base de datos
-- **Reversible**: Puede desbloquearse fácilmente
-- **Sin ofuscación**: Código claro y documentado
-- **API oficial**: Usa comandos legítimos de Windows
+- **Transparente**: Usuario es notificado de cada acción con alerta visual y cuenta regresiva
+- **Sin permisos de administrador**: Opera únicamente dentro del navegador
+- **Bloqueo selectivo**: Solo bloquea el dominio infractor, no todo el internet
+- **Auditable**: Todo queda registrado en la base de datos del servidor local
+- **Reversible**: Puede desbloquearse desde el popup con contraseña de supervisor
+- **Sin ofuscación**: Código claro, documentado y compilado con Webpack
+- **Cifrado de mensajes**: El texto se cifra con AES-256 antes de enviarse al servidor
 
 ### ⚠️ Consideraciones Importantes
 
-1. **Permisos de Administrador**: 
-   - Necesarios para modificar reglas de firewall
-   - El usuario debe aprobar cada acción mediante UAC
+1. **Contraseña de desbloqueo**:
+   - Actualmente hardcodeada como `P@ssw0rd` en `extension-social/src/background.js`
+   - Cambiarla antes de cualquier despliegue en un entorno real
 
-2. **Bloqueo Global**:
-   - Afecta TODO el tráfico de internet del equipo
-   - Solo red local seguirá funcionando
+2. **Bloqueo a nivel de navegador**:
+   - Solo afecta el navegador donde está instalada la extensión
+   - El acceso desde otros navegadores o aplicaciones no se ve afectado
 
 3. **Educación del Usuario**:
    - Explicar claramente el propósito del sistema
@@ -245,30 +231,23 @@ Contiene registro detallado de cada acción de firewall:
 
 ## 🐛 Solución de Problemas
 
-### El bloqueo no funciona
+### La extensión no clasifica texto
 
-**Problema**: Script no se ejecuta
-```powershell
-# Verificar permisos de ejecución
-Get-ExecutionPolicy
+- Verificar que el servidor esté corriendo: `curl http://localhost:5000/get-mac`
+- Verificar que la extensión esté activada (interruptor en el popup)
+- Abrir la consola del service worker en `chrome://extensions/` → "Vista de service worker" y revisar errores
 
-# Si está en Restricted, cambiar a RemoteSigned (como admin)
-Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
-```
+### El bloqueo no se aplica
 
-**Problema**: Ruta incorrecta
-- Verificar que los scripts estén en: `scripts/blockInternet.ps1` y `scripts/unblockInternet.ps1`
-- Verificar que server.py pueda encontrar los scripts
+- Confirmar que la extensión tiene el permiso `declarativeNetRequest` (visible en `chrome://extensions/`)
+- Recompilar con `npm run build` y recargar la extensión
+- Revisar la consola del service worker para mensajes de error
 
-### Verificar estado actual del firewall
+### No se puede desbloquear
 
-```powershell
-# Ver si la regla existe y está activa
-Get-NetFirewallRule -DisplayName "EPN_ContentFilter_BlockAll" | Format-List
-
-# Ver todas las reglas de bloqueo activas
-Get-NetFirewallRule | Where-Object {$_.Enabled -eq $true -and $_.Action -eq "Block"} | Format-Table DisplayName, Direction, Action
-```
+- Asegurarse de que el servidor esté corriendo (lo necesita para registrar el desbloqueo)
+- Verificar la contraseña: actualmente es `P@ssw0rd`
+- Si nada funciona: deshabilitar y volver a habilitar la extensión desde `chrome://extensions/`
 
 ### El servidor no responde
 
@@ -276,7 +255,6 @@ Get-NetFirewallRule | Where-Object {$_.Enabled -eq $true -and $_.Action -eq "Blo
 # Verificar que el servidor esté corriendo
 curl http://localhost:5000/get-mac
 
-# Verificar logs del servidor
 # Revisar la consola donde se ejecutó python server.py
 ```
 
@@ -314,7 +292,7 @@ Clasificación de texto cifrado (lo envía la extensión):
 ```
 
 ### POST `/block-internet`
-Bloquea el acceso a internet (eleva permisos con UAC):
+Registra el bloqueo en la base de datos (el bloqueo real lo gestiona la extensión):
 ```json
 {
   "deviceId": "device-uuid-here",
@@ -323,7 +301,7 @@ Bloquea el acceso a internet (eleva permisos con UAC):
 ```
 
 ### POST `/unblock-internet`
-Restaura el acceso a internet (eleva permisos con UAC):
+Registra el desbloqueo en la base de datos:
 ```json
 {
   "deviceId": "device-uuid-here",
@@ -359,10 +337,13 @@ Este proyecto es parte de un trabajo de integración curricular con fines **excl
 
 ## 📚 Referencias
 
-- [Windows Firewall with Advanced Security](https://docs.microsoft.com/en-us/windows/security/threat-protection/windows-firewall/)
-- [PowerShell NetSecurity Module](https://docs.microsoft.com/en-us/powershell/module/netsecurity/)
-- [Chrome Extension API](https://developer.chrome.com/docs/extensions/)
+- [Chrome declarativeNetRequest API](https://developer.chrome.com/docs/extensions/reference/declarativeNetRequest/)
+- [Chrome Extensions — Manifest V3](https://developer.chrome.com/docs/extensions/mv3/intro/)
+- [Chrome Storage API](https://developer.chrome.com/docs/extensions/reference/storage/)
+- [CryptoJS](https://cryptojs.gitbook.io/docs/)
+
+> Para documentación técnica detallada de la extensión dirigida a desarrolladores, ver [extension-social/DOCUMENTACION.md](extension-social/DOCUMENTACION.md).
 
 ---
 
-**Fecha de última actualización**: Enero 18, 2026
+**Fecha de última actualización**: Febrero 18, 2026

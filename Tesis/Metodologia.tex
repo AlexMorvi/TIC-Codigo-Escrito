@@ -1,0 +1,635 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%   Sección 2
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{\texorpdfstring{METODOLOGÍA}{Sección 2: Metodología}}
+\label{chap:metodologia}
+
+El desarrollo del componente de extensión para seguridad y monitoreo de contenido se llevó a cabo mediante un enfoque metodológico incremental e iterativo, adaptado a las particularidades de una extensión de navegador que opera sobre plataformas educativas externas e interactúa con un servicio local de clasificación textual. A través de esta metodología, el sistema se construyó de manera progresiva, validando cada capacidad funcional antes de avanzar hacia la siguiente, con el propósito de obtener un producto software funcional, replicable y técnicamente trazable al repositorio del proyecto.
+
+El proceso inició con una fase de descubrimiento, durante la cual se realizó una caracterización exhaustiva del problema de intervención y se delimitaron las restricciones técnicas que condicionaron todas las decisiones posteriores de diseño. A partir de esta investigación, se modeló la arquitectura del sistema y se definieron las tecnologías necesarias para su implementación. Posteriormente, el trabajo se estructuró en la construcción incremental de las funcionalidades del componente: identidad y registro de dispositivo, captura contextual de texto, clasificación segura, notificación y bitácora, mitigación por dominio, desbloqueo autorizado, explotación de registros y endurecimiento técnico.
+
+Cada funcionalidad siguió un ciclo de desarrollo donde se definieron las capacidades requeridas, se implementaron los módulos correspondientes y se integraron con los artefactos existentes. De este modo, se aseguró un desarrollo coherente, ajustado a las necesidades del contexto académico y orientado a la construcción de un prototipo operativo que articula captura, clasificación, respuesta operativa y trazabilidad documental.
+
+\section{Fase de Descubrimiento y Delimitación Técnica}
+\label{sec:metodologia-descubrimiento}
+
+Con el propósito de establecer una base sólida para el desarrollo del componente de seguridad y monitoreo, se llevó a cabo una fase de descubrimiento enfocada en la caracterización del problema de intervención, la delimitación del alcance operativo y la identificación de restricciones técnicas. Este enfoque permitió definir los aspectos clave que debían abordarse en la solución, asegurando que su diseño estuviera alineado con los objetivos del proyecto y que respondiera eficazmente a las condiciones reales de operación en plataformas educativas virtuales.
+
+\subsection{Caracterización del problema de intervención}
+\label{subsec:descubrimiento-problema}
+
+La fase de descubrimiento inició con la identificación del escenario de riesgo que el componente debía resolver. Se determinó que la interacción problemática ocurre durante la redacción de mensajes en plataformas educativas web que no son controladas por el equipo desarrollador, tales como Moodle de la Escuela Politécnica Nacional, Microsoft Teams, Google Classroom, Google Meet y Zoom. Dado que estas plataformas no exponen mecanismos de moderación de contenido accesibles a terceros, la solución debía operar en el cliente, en el contexto del navegador, y con capacidad de actuar sin modificar infraestructura externa.
+
+Esta caracterización reveló la necesidad de integrar tres capacidades en cadena dentro de un mismo componente. En primer lugar, la captura contextual del texto al momento de envío, lo cual implicaba detectar campos de entrada en interfaces heterogéneas y dinámicas. En segundo lugar, la clasificación semántica del contenido capturado mediante un modelo de inteligencia artificial local, evitando la dependencia de servicios externos en la nube. En tercer lugar, la respuesta operativa graduada ante contenido clasificado como riesgoso, que debía incluir notificación al usuario, registro del evento y mitigación reversible cuando correspondiera.
+
+Esta triple necesidad definió la frontera metodológica del componente y evitó dispersar el esfuerzo de construcción hacia funcionalidades no contempladas por el alcance del proyecto.
+
+\subsection{Delimitación del alcance operativo}
+\label{subsec:descubrimiento-alcance}
+
+Con base en los objetivos y el alcance definidos para la tesis, se delimitó que el componente debía cubrir un conjunto específico de responsabilidades. El monitoreo de entradas de texto se restringió a dominios educativos configurados en el archivo \texttt{manifest.json} de la extensión, incluyendo \texttt{*.epn.edu.ec}, \texttt{moodle.epn.edu.ec}, \texttt{teams.microsoft.com}, \texttt{teams.cloud.microsoft}, \texttt{meet.google.com}, \texttt{classroom.google.com} y \texttt{*.zoom.us}. La comunicación interna entre módulos de la extensión debía operar mediante la API de mensajería de Chrome, mientras que el intercambio con el servicio local se realizaría mediante solicitudes HTTP con cifrado de payload a nivel de aplicación.
+
+La recepción de la clasificación debía desencadenar tanto una notificación contextual al usuario como la persistencia del evento en una bitácora local. En casos de contenido clasificado como violento o intolerante, el sistema debía activar una mitigación proporcional restringiendo el acceso al dominio infractor, con posibilidad de desbloqueo autorizado. Adicionalmente, se incluyó la consulta y exportación de los registros almacenados como capacidad de explotación documental.
+
+De forma explícita, quedaron fuera de la frontera metodológica la modificación de código en plataformas de terceros, la integración mediante APIs propietarias de proveedores externos, el bloqueo total de conectividad del sistema operativo y el despliegue distribuido multiusuario fuera de entorno local controlado.
+
+\subsection{Identificación de restricciones técnicas}
+\label{subsec:descubrimiento-restricciones}
+
+Durante esta fase se identificaron restricciones técnicas que condicionaron decisiones posteriores de diseño y que resultaron determinantes para la arquitectura final del componente.
+
+La primera restricción significativa fue la adopción de Manifest V3 como estándar de la extensión. A diferencia de Manifest V2, donde los scripts de fondo operaban como páginas persistentes, Manifest V3 introduce un \textit{service worker} cuyo ciclo de vida no es permanente: el navegador puede suspenderlo entre eventos y las variables almacenadas en memoria se pierden tras cada reinicio del worker. Esta restricción obligó a diseñar toda la lógica de estado con persistencia explícita en \texttt{chrome.storage.local}, en lugar de depender de variables globales en memoria.
+
+La segunda restricción fue la dependencia de navegadores basados en Chromium, lo cual limitó las APIs disponibles pero también garantizó acceso a mecanismos nativos como \texttt{chrome.declarativeNetRequest} para el control de navegación a nivel de red.
+
+La tercera restricción fue el intercambio con un backend local ejecutándose en \texttt{http://localhost:5000}. Dado que el transporte HTTP local no ofrece cifrado TLS, se adoptó cifrado simétrico a nivel de aplicación para proteger el contenido textual en tránsito.
+
+La cuarta restricción fue la variabilidad de las estructuras DOM en las plataformas objetivo. Plataformas como Microsoft Teams renderizan sus interfaces mediante componentes dinámicos que cambian entre versiones, lo cual impedía acoplar la captura de texto a selectores CSS rígidos. Esta restricción condujo al diseño de una estrategia de captura basada en heurísticas, combinando detección de elementos editables, observación de mutaciones del DOM y patrones dinámicos de botones de envío.
+
+La comprensión de estas restricciones permitió formular una metodología de implementación centrada en robustez operativa, resiliencia a cambios de interfaz y trazabilidad de estado.
+
+\subsection{Criterios metodológicos de diseño temprano}
+\label{subsec:descubrimiento-criterios}
+
+A nivel metodológico, la fase de descubrimiento fijó criterios de diseño temprano que guiaron todas las decisiones de construcción posteriores.
+
+El criterio de proporcionalidad de mitigación estableció que la respuesta del sistema ante contenido clasificado como riesgoso debía restringir únicamente el acceso al dominio donde se cometió la infracción, y no la conectividad general del equipo. Este criterio surgió de la observación de que un bloqueo total de internet resultaba desproporcionado y generaba efectos colaterales inaceptables sobre otras actividades del usuario.
+
+El criterio de reversibilidad operativa exigió que toda mitigación contara con una ruta formal de desbloqueo, de modo que un supervisor autorizado pudiera restaurar el acceso una vez gestionada la situación.
+
+El criterio de trazabilidad requirió que cada clasificación, estado de mitigación y acción de bloqueo o desbloqueo quedara registrada tanto en la bitácora local del navegador como en la base de datos del backend, generando evidencia auditable del comportamiento del sistema.
+
+El criterio de separación de responsabilidades distribuyó las funciones del componente entre contextos de ejecución distintos: la captura de texto en el contexto de la página web mediante el \textit{content script}, las decisiones de política y orquestación en el módulo de fondo (\textit{service worker}), y la consulta y control de estado en las interfaces de usuario (popup y página de opciones).
+
+Finalmente, el criterio de replicabilidad exigió definir desde el inicio una secuencia de construcción y despliegue reproducible, documentada en el repositorio y ejecutable mediante comandos estándar.
+
+\section{Fase de Diseño Arquitectónico}
+\label{sec:metodologia-diseno}
+
+A partir del conocimiento adquirido durante la fase de descubrimiento, se estableció la estructura del sistema utilizando un enfoque de modelado progresivo inspirado en el modelo C4. Este enfoque permitió representar de manera clara las relaciones y el flujo de información entre los distintos componentes del sistema, desde una vista de contexto general hasta diagramas de secuencia y estados operativos.
+
+\subsection{Modelado de contexto y contenedores}
+\label{subsec:diseno-contexto}
+
+El diagrama de contexto, ilustrado en la Figura \ref{fig:dgm01-contexto}, ofrece una visión general del sistema, mostrando cómo interactúan los actores principales con el componente de extensión. A este nivel de abstracción, se identificaron los siguientes elementos clave.
+
+El usuario estudiante interactúa con plataformas educativas a través de un navegador Chromium. La extensión ``Entorno Digital Seguro'' opera como capa de instrumentación inyectada en las páginas visitadas, sin modificar los servidores de las plataformas. El servidor Flask local recibe solicitudes de clasificación, gestiona el registro de dispositivos y mantiene la persistencia de auditoría en SQLite. El modelo de inteligencia artificial, basado en BERT para español, ejecuta la inferencia de clasificación como componente integrado al backend.
+
+A nivel de contenedores, el diseño quedó compuesto por cinco módulos principales dentro de la extensión y tres componentes en el lado del servidor. El \textit{Content Script} se encarga de la observación de eventos de interacción y la captura de texto en campos editables. El \textit{Service Worker} actúa como orquestador central, gestionando el cifrado del texto capturado, la comunicación con el backend, la aplicación de políticas de mitigación, las notificaciones al usuario y la persistencia de estado. El Popup proporciona una interfaz compacta que muestra el estado actual del componente y permite el desbloqueo autorizado cuando existe una mitigación activa. La página de Opciones ofrece acceso a la tabla de historial de eventos y a la funcionalidad de exportación a Excel.
+
+En el lado del servidor, el backend Flask gestiona los endpoints de clasificación, registro de dispositivo y auditoría de acciones de mitigación. El modelo local de clasificación realiza la inferencia sobre el texto descifrado. La base de datos SQLite almacena dispositivos registrados, logs de clasificación y acciones de bloqueo y desbloqueo de manera persistente.
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.0cm][c]{0.92\linewidth}{\centering
+\textit{Espacio reservado para la figura derivada del diagrama DGM-01.
+Fuente en Tesis/TIC\_mermaid.md.}}}
+\caption{Vista de contexto y contenedores del componente.}
+\label{fig:dgm01-contexto}
+\end{figure}
+
+\subsection{Modelado del flujo end-to-end}
+\label{subsec:diseno-flujo}
+
+A partir del diagrama de contexto, se diseñó una vista del flujo completo que atraviesa el dato desde el momento de su captura hasta la restauración del estado tras un desbloqueo. Esta vista, representada en la Figura \ref{fig:dgm02-flujo}, resultó crítica para asegurar que cada transición entre módulos estuviera formalmente definida y que no existieran puntos de pérdida de información en la cadena de procesamiento.
+
+El flujo inicia cuando el usuario escribe un mensaje en un campo de texto de una plataforma educativa. El \textit{content script} detecta el evento de envío ---ya sea por tecla Enter o por clic en un botón de enviar--- y transmite el texto capturado al \textit{service worker} mediante la API de mensajería interna de Chrome. El \textit{service worker} cifra el texto utilizando AES-CBC con una llave simétrica de 256 bits almacenada por instalación, genera un vector de inicialización aleatorio y envía el payload cifrado al backend local junto con metadatos de plataforma y dispositivo.
+
+El backend descifra el texto, ejecuta la inferencia con el modelo de clasificación y retorna una etiqueta de nivel (\texttt{No Offensive}, \texttt{Humor and Offensive Comments}, \texttt{Intolerance} o \texttt{Violence}) junto con la probabilidad asociada. De vuelta en la extensión, el \textit{service worker} evalúa la respuesta según las reglas de política definidas, genera una notificación contextual al usuario, persiste el evento en la bitácora local y, cuando corresponde, activa la mitigación por dominio.
+
+Este modelado permitió establecer puntos de control metodológico en cada transición, facilitando la detección de errores durante la construcción incremental y garantizando que cada módulo recibiera exactamente los datos que necesitaba para cumplir su responsabilidad.
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.0cm][c]{0.92\linewidth}{\centering
+\textit{Espacio reservado para la figura derivada del diagrama DGM-02.
+Fuente en Tesis/TIC\_mermaid.md.}}}
+\caption{Flujo end-to-end de captura,
+clasificación y mitigación reversible.}
+\label{fig:dgm02-flujo}
+\end{figure}
+
+\subsection{Modelado de secuencia}
+\label{subsec:diseno-secuencia}
+
+La vista de secuencia, representada en la Figura \ref{fig:dgm03-secuencia}, se diseñó para representar las interacciones temporales entre módulos que operan en contextos de ejecución diferentes. Este nivel de modelado resultó particularmente relevante porque la extensión distribuye su lógica entre al menos cuatro contextos aislados: el contexto de la página web (content script), el contexto del service worker (background), el contexto del popup y el contexto de la página de opciones. Cada uno de estos contextos mantiene su propio ciclo de vida y se comunica con los demás exclusivamente mediante mensajería asíncrona.
+
+La vista de secuencia permitió formalizar el orden temporal de las interacciones, identificar posibles condiciones de carrera entre escritura y lectura de estado y verificar que los callbacks de respuesta se resolvieran antes de que el service worker entrara en suspensión. Este análisis fue especialmente importante para la lógica de desbloqueo, donde el popup envía un mensaje al service worker, este valida la contraseña, elimina las reglas dinámicas, actualiza el estado persistente y debe retornar una respuesta al popup antes de completar el ciclo.
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.0cm][c]{0.92\linewidth}{\centering
+\textit{Espacio reservado para la figura derivada del diagrama DGM-03.
+Fuente en Tesis/TIC\_mermaid.md.}}}
+\caption{Secuencia de interacción entre cliente de extensión,
+servicio local y auditoría.}
+\label{fig:dgm03-secuencia}
+\end{figure}
+
+\subsection{Modelado de estados operativos}
+\label{subsec:diseno-estados}
+
+Debido a que el componente alterna entre monitoreo normal y restricciones activas por dominio, se modelaron los estados operativos del sistema para formalizar las transiciones y los eventos que las desencadenan. Este modelo, representado en la Figura \ref{fig:dgm04-estados}, identifica seis estados principales.
+
+En el estado de monitoreo activo, la extensión observa los campos de texto y clasifica cada mensaje enviado. Cuando se detecta contenido violento o se alcanza el umbral acumulado de mensajes intolerantes, el sistema transiciona a un estado de prebloqueo donde se muestra al usuario un preaviso con cuenta regresiva de seis segundos. Al finalizar la cuenta, el sistema transiciona al estado de dominio bloqueado, donde las reglas dinámicas de red impiden la navegación al sitio infractor. Desde este estado, el usuario puede solicitar un desbloqueo mediante el popup, lo cual requiere autenticación por contraseña y produce la transición de vuelta al monitoreo activo.
+
+Este modelo resultó determinante para la fase de estabilización, al evidenciar condiciones de sincronización entre el service worker, las interfaces de usuario y la navegación de pestañas que debían resolverse para garantizar un comportamiento consistente.
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.0cm][c]{0.92\linewidth}{\centering
+\textit{Espacio reservado para la figura derivada del diagrama DGM-04.
+Fuente en Tesis/TIC\_mermaid.md.}}}
+\caption{Estados operativos del componente durante mitigación y desbloqueo.}
+\label{fig:dgm04-estados}
+\end{figure}
+
+\subsection{Justificación del nivel de abstracción adoptado}
+\label{subsec:diseno-justificacion}
+
+No se consideró necesario incluir un diagrama a nivel de código, ya que este nivel de detalle resulta demasiado específico y no aporta un valor significativo a la comprensión general del sistema en esta etapa. Los diagramas de contexto, flujo end-to-end, secuencia y estados operativos presentados son suficientes para proporcionar una visión clara sobre las interacciones principales del sistema, su arquitectura general y las transiciones operativas que lo gobiernan.
+
+Mantener este nivel de abstracción facilita la comunicación entre las partes interesadas, asegurando una comprensión clara del diseño general del sistema sin entrar en detalles de implementación que se abordan en las secciones posteriores de este capítulo.
+
+\section{Tecnologías y Herramientas del Proyecto}
+\label{sec:metodologia-tecnologias}
+
+Durante el diseño de la arquitectura del sistema, se identificaron las tecnologías necesarias para garantizar una implementación funcional, segura y alineada con las restricciones establecidas en la fase de descubrimiento. La selección se basó en la compatibilidad con el ecosistema Manifest V3, la disponibilidad de herramientas de cifrado en cliente, la capacidad de inferencia local con modelos de lenguaje y la necesidad de persistencia liviana sin infraestructura externa.
+
+A continuación, la Tabla \ref{tab:tecnologias-proyecto} presenta un resumen de las tecnologías seleccionadas, junto con una breve descripción de su propósito dentro del proyecto.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{|p{3.0cm}|p{10.4cm}|}
+\hline
+\textbf{Tecnología} & \textbf{Descripción y propósito en el proyecto} \\
+\hline
+JavaScript ES6+ & Lenguaje principal para la lógica de la extensión.
+Utilizado en el content script, service worker, popup y página de opciones. \\
+\hline
+Manifest V3 & Estándar actual de extensiones Chromium.
+Define permisos, service worker, content scripts y reglas declarativas de red. \\
+\hline
+Webpack & Empaquetador de módulos utilizado para compilar
+los archivos fuente en bundles distribuibles
+(\texttt{background.bundle.js} y \texttt{contentScript.bundle.js}). \\
+\hline
+CryptoJS & Biblioteca de cifrado en JavaScript.
+Utilizada para cifrado AES-CBC con llave de 256 bits
+y generación de vectores de inicialización aleatorios. \\
+\hline
+Flask (Python) & Framework web liviano utilizado para implementar
+el backend local de clasificación, registro y auditoría
+en \texttt{http://localhost:5000}. \\
+\hline
+Transformers (HuggingFace) & Biblioteca para carga e inferencia
+de modelos de procesamiento de lenguaje natural.
+Utilizada para cargar el modelo BERT local. \\
+\hline
+BERT español & Modelo preentrenado \texttt{dccuchile/bert-base-spanish-wwm-cased},
+ajustado para clasificación de texto en español
+con cuatro categorías de contenido. \\
+\hline
+SQLite & Motor de base de datos embebido utilizado
+para persistencia de dispositivos, logs de clasificación
+y auditoría de acciones de mitigación en el backend. \\
+\hline
+PyCryptodome & Biblioteca criptográfica para Python.
+Utilizada en el backend para descifrar el payload AES-CBC
+recibido desde la extensión. \\
+\hline
+XLSX (SheetJS) & Biblioteca JavaScript para generación de archivos Excel.
+Utilizada en la página de opciones para exportar
+la bitácora de eventos a formato \texttt{.xlsx}. \\
+\hline
+\end{tabular}
+\caption{Tecnologías utilizadas en el desarrollo del componente.}
+\label{tab:tecnologias-proyecto}
+\end{table}
+
+La selección de estas tecnologías se basó en su compatibilidad mutua y en su adecuación al contexto de un prototipo académico que opera en entorno local controlado. En particular, la combinación de CryptoJS en el cliente con PyCryptodome en el servidor garantizó interoperabilidad criptográfica sin dependencia de servicios externos, mientras que el uso de SQLite como motor de persistencia eliminó la necesidad de instalar un servidor de base de datos independiente.
+
+\section{Enfoque General de Implementación}
+\label{sec:metodologia-enfoque}
+
+Para asegurar que el componente se construyera de manera coherente y sostenible, se establecieron lineamientos generales que se aplicaron a todas las funcionalidades desarrolladas. Estas directrices permitieron estructurar cada módulo de manera organizada y mantener un control riguroso sobre la calidad del software.
+
+La metodología adoptada se organizó con base en fases del ciclo de vida de desarrollo de software (SDLC), adaptadas al contexto de una extensión de navegador que se integra con un backend local. El enfoque se diseñó para resolver tres restricciones simultáneas: la extensión debía operar sobre plataformas educativas externas sin modificar su infraestructura; la clasificación debía realizarse en un servicio local bajo intercambio de datos con protección a nivel de aplicación; y la mitigación debía ser proporcional, reversible, auditable y técnicamente sostenible en navegadores Chromium.
+
+Como resultado, el proceso se estructuró en seis fases principales, cuya relación con los artefactos generados se resume en la Tabla \ref{tab:sdlc-metodologia}.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{|p{3.2cm}|p{4.8cm}|p{5.4cm}|}
+\hline
+\textbf{Fase SDLC} & \textbf{Objetivo metodológico} & \textbf{Artefactos y salidas} \\
+\hline
+Descubrimiento y delimitación & Definir problema,
+restricciones técnicas,
+criterios de alcance
+y supuestos operativos. & Delimitación de entorno,
+criterios de proporcionalidad,
+frontera funcional del componente. \\
+\hline
+Análisis y especificación & Traducir objetivos del componente
+en capacidades verificables
+y contratos de intercambio. & Especificación de flujos,
+reglas de operación,
+estructura de datos
+y matriz de trazabilidad. \\
+\hline
+Diseño arquitectónico & Modelar contexto,
+contenedores,
+secuencia de interacción
+y estados de operación. & Diagramas DGM-01 a DGM-06,
+definición de tecnologías. \\
+\hline
+Construcción incremental & Implementar el producto
+por incrementos funcionales de dependencia progresiva. & Incrementos I1 a I8,
+interfaces de usuario,
+persistencia local
+y auditoría en backend. \\
+\hline
+Integración y estabilización & Resolver fallos de operación real
+en navegación,
+cache
+y gestión de reglas dinámicas. & Endurecimiento de bloqueo,
+soporte multi-dominio,
+sincronización transversal. \\
+\hline
+Réplica y trazabilidad & Definir ruta reproducible de despliegue
+y preparación documental. & Secuencia de compilación y carga,
+pendientes técnicos declarados. \\
+\hline
+\end{tabular}
+\caption{Aplicación de fases SDLC en la metodología del componente.}
+\label{tab:sdlc-metodologia}
+\end{table}
+
+La secuencia metodológica completa se formaliza en el diagrama DGM-05, representado en la Figura \ref{fig:sdlc-secuencia}.
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.0cm][c]{0.92\linewidth}{\centering
+\textit{Espacio reservado para la figura derivada del diagrama DGM-05.
+Fuente en Tesis/TIC\_mermaid.md.}}}
+\caption{Secuencia metodológica SDLC aplicada al componente.}
+\label{fig:sdlc-secuencia}
+\end{figure}
+
+La fase de construcción se ejecutó mediante incrementos funcionales que siguieron dependencias técnicas explícitas. La lógica incremental evitó introducir componentes avanzados antes de consolidar precondiciones estructurales, especialmente en un entorno Manifest V3 con ciclo no permanente del módulo de fondo. El mapa de dependencia de incrementos se representa en la Figura \ref{fig:dgm06-incrementos}.
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][4.8cm][c]{0.92\linewidth}{\centering
+\textit{Espacio reservado para la figura derivada del diagrama DGM-06.
+Fuente en Tesis/TIC\_mermaid.md.}}}
+\caption{Dependencia metodológica entre incrementos de construcción.}
+\label{fig:dgm06-incrementos}
+\end{figure}
+
+En el backend, la lógica de clasificación se implementó en Flask, utilizando el modelo BERT local para inferir la categoría del texto recibido. Para reforzar la integridad de los datos, se incorporaron validaciones estrictas que aseguran que las solicitudes contengan toda la información obligatoria antes de ser procesadas, incluyendo el texto cifrado, el identificador de dispositivo y el vector de inicialización. El backend también gestiona el registro de dispositivos con su llave de cifrado correspondiente mediante un mecanismo de \textit{upsert} que permite tanto el registro inicial como la actualización posterior de plataformas observadas.
+
+En cuanto a la persistencia, se utilizó SQLite como motor de base de datos embebido, con tres tablas principales: \texttt{devices} para el registro de dispositivos y llaves, \texttt{logs} para los registros de clasificación con hash de integridad, y \texttt{firewall\_actions} para la auditoría de acciones de bloqueo y desbloqueo. Esta estructura permitió mantener trazabilidad completa de las operaciones del sistema sin requerir infraestructura de base de datos externa.
+
+En el lado del cliente, la extensión se compiló mediante Webpack con configuración definida en \texttt{webpack.config.js}, generando los bundles \texttt{background.bundle.js} y \texttt{contentScript.bundle.js} que se referencian desde el \texttt{manifest.json}. La persistencia local se gestionó exclusivamente mediante \texttt{chrome.storage.local}, almacenando identidad de dispositivo, llave de cifrado, estado de la extensión, bitácora de eventos, reglas de bloqueo activas y contadores acumulativos.
+
+Estos lineamientos establecieron una base sólida para la implementación de cada funcionalidad dentro del sistema, garantizando un desarrollo estructurado y alineado con las restricciones identificadas en la fase de descubrimiento.
+
+\section{Construcción Incremental del Producto Software}
+\label{sec:metodologia-construccion}
+
+Con los lineamientos generales establecidos y la arquitectura definida, se inició la construcción del componente mediante incrementos funcionales progresivos. Cada incremento se diseñó para resolver una capacidad específica del sistema, utilizando como precondición los artefactos producidos por incrementos anteriores. La Tabla \ref{tab:resumen-incrementos} resume los ocho incrementos ejecutados, indicando para cada uno su objetivo funcional, los módulos afectados y los artefactos producidos.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{|c|p{3.8cm}|p{3.2cm}|p{4.8cm}|}
+\hline
+\textbf{ID} & \textbf{Incremento} & \textbf{Módulos} & \textbf{Artefactos producidos} \\
+\hline
+I1 & Identidad de dispositivo y registro en servidor & Service Worker, Backend & deviceId, encryptionKey, endpoint /register-device \\
+\hline
+I2 & Captura contextual de texto & Content Script & isMessageInput(), MutationObserver, buffer de escritura \\
+\hline
+I3 & Clasificación segura y contrato de intercambio & Service Worker, Backend & Cifrado AES-CBC, endpoint /classify, modelo BERT \\
+\hline
+I4 & Notificación contextual y bitácora local & Service Worker & Notificaciones Chrome, saveLogEntry(), log\_to\_db() \\
+\hline
+I5 & Mitigación por dominio con preaviso & Service Worker, Content Script & Tres capas de bloqueo, declarativeNetRequest, preaviso \\
+\hline
+I6 & Desbloqueo autorizado & Popup, Service Worker & Sección de desbloqueo, tryUnlock(), unblockInternet() \\
+\hline
+I7 & Explotación de registros y exportación & Options Page & Tabla de historial, exportación XLSX \\
+\hline
+I8 & Estabilización y endurecimiento & Service Worker, Manifest & Multi-dominio, urlFilter, Teams cloud, persistencia intoleranceCount \\
+\hline
+\end{tabular}
+\caption{Resumen de incrementos de construcción del componente.}
+\label{tab:resumen-incrementos}
+\end{table}
+
+Las subsecciones siguientes describen la implementación de cada incremento, explicando las decisiones técnicas adoptadas, los mecanismos implementados y las razones que justificaron cada enfoque.
+
+\subsection{Incremento I1: Identidad de dispositivo y registro en servidor}
+\label{subsec:inc-i1}
+
+El primer paso en la construcción del componente consistió en establecer un mecanismo de identidad que permitiera correlacionar cada instalación de la extensión con un registro en el backend local. Sin esta base de identidad, la correlación de eventos, el cifrado por instalación y la trazabilidad entre cliente y servidor no resultaban viables.
+
+Para resolver esta necesidad, se implementó la generación automática de un identificador único de dispositivo al momento de la instalación de la extensión, utilizando el evento \texttt{chrome.runtime.onInstalled}. El identificador se genera mediante una función que produce una cadena en formato UUID v4, garantizando unicidad estadística entre diferentes instalaciones. Simultáneamente, se genera una llave simétrica de cifrado de 256 bits mediante \texttt{CryptoJS.lib.WordArray.random(32)}, la cual se almacena en \texttt{chrome.storage.local} junto con el identificador del dispositivo.
+
+Una vez generados estos valores, la extensión los envía al backend local mediante una solicitud POST al endpoint \texttt{/register-device}, lo cual permite al servidor asociar el identificador del dispositivo con su llave de cifrado correspondiente para el descifrado posterior de los textos clasificados. Adicionalmente, se implementó la obtención de la dirección MAC del servidor mediante el endpoint \texttt{/get-mac}, la cual se almacena como metadato de entorno en la bitácora local.
+
+Un aspecto clave de esta implementación fue el diseño de un mecanismo de recuperación oportunista, implementado en la función \texttt{ensureDeviceRegistration()}. Este mecanismo verifica, antes de cada solicitud de clasificación, si existen identidad y llave válidas en el almacenamiento local, y en caso contrario las regenera y registra. Gracias a este enfoque, la extensión puede recuperarse automáticamente de pérdidas de estado sin depender del orden de arranque del service worker, lo cual resultó especialmente relevante en el contexto de Manifest V3 donde el service worker se suspende entre eventos.
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.0cm][c]{0.92\linewidth}{\centering
+\textit{Espacio reservado para captura de la consola del navegador
+mostrando el registro exitoso del dispositivo y la obtención de la dirección MAC.}}}
+\caption{Evidencia del registro de dispositivo y obtención de MAC.}
+\label{fig:evidencia-registro-dispositivo}
+\end{figure}
+
+Con esta funcionalidad implementada, el componente contó con la capa mínima de continuidad operativa, de modo que los siguientes incrementos pudieran consumir identidad persistente, llave de cifrado y correlación con el servidor local.
+
+\subsection{Incremento I2: Captura contextual de texto en plataformas heterogéneas}
+\label{subsec:inc-i2}
+
+Con la identidad de dispositivo establecida, el siguiente paso consistió en resolver la captura de texto en interfaces web dinámicas, sin acoplar la solución a una sola estructura de plataforma. Este desafío resultó particularmente complejo porque cada plataforma educativa renderiza sus campos de entrada de manera diferente: algunas utilizan elementos \texttt{textarea} estándar, otras emplean atributos \texttt{contenteditable} sobre elementos \texttt{div}, y algunas como Microsoft Teams renderizan editores personalizados con roles ARIA de \texttt{textbox}.
+
+Para abordar esta heterogeneidad, se diseñó una estrategia de captura basada en la combinación de múltiples señales, implementada en el \textit{content script} mediante la función \texttt{isMessageInput()}. Esta función evalúa si el elemento activo en el DOM corresponde a un campo de entrada de texto, verificando en orden: si posee el atributo \texttt{role="textbox"}, si es un elemento con \texttt{contenteditable}, si es un \texttt{INPUT} de tipo texto, búsqueda o correo electrónico, si es un \texttt{TEXTAREA}, o si su propiedad \texttt{isContentEditable} es verdadera. Esta verificación múltiple garantizó compatibilidad con todas las plataformas objetivo sin depender de selectores CSS específicos.
+
+La captura del texto se implementó mediante dos estrategias complementarias de disparo. La primera estrategia utiliza un listener del evento \texttt{keyup} sobre el documento, que construye un buffer temporal de escritura almacenando el contenido del elemento activo mientras el usuario escribe, y lo envía para clasificación cuando se detecta la tecla Enter. La segunda estrategia utiliza un listener del evento \texttt{click} que detecta clics en botones o controles cuyo texto visible o etiqueta ARIA coincida con patrones de envío como ``enviar'', ``send'', ``publicar'' o ``post''.
+
+Para ampliar dinámicamente el repertorio de patrones de envío reconocidos, se implementó un \texttt{MutationObserver} que observa cambios en el DOM del documento. Cuando se detecta la aparición o modificación de elementos con rol de botón, el observador extrae su texto visible y su etiqueta ARIA, y los agrega automáticamente al conjunto de patrones de envío. Gracias a esta observación dinámica, la extensión puede adaptarse a botones de envío que se renderizan después de la carga inicial de la página o que cambian su texto según el contexto de la interfaz.
+
+La captura también incorporó validaciones para evitar el envío de contenido vacío y el control de disponibilidad del runtime de Chrome, mediante la función \texttt{isRuntimeAvailable()}, con el fin de reducir fallos en contextos de navegación o recarga donde el contexto de la extensión puede invalidarse.
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.0cm][c]{0.92\linewidth}{\centering
+\textit{Espacio reservado para captura del content script
+detectando un campo de texto y capturando el contenido en una plataforma educativa.}}}
+\caption{Captura contextual de texto en plataforma educativa.}
+\label{fig:evidencia-captura-texto}
+\end{figure}
+
+Con este incremento completado, el componente consolidó la capacidad de detección de eventos de envío en plataformas heterogéneas, constituyendo la entrada funcional del pipeline de clasificación.
+
+\subsection{Incremento I3: Clasificación segura y contrato de intercambio}
+\label{subsec:inc-i3}
+
+Con la captura funcional, el siguiente paso buscó implementar el intercambio seguro de texto entre la extensión y el backend local, de forma interoperable y consistente con los requisitos de confidencialidad. Dado que el transporte se realiza sobre HTTP sin cifrado TLS, fue necesario implementar protección a nivel de aplicación para evitar que el texto capturado viajara en claro por la red local.
+
+La solución adoptada utilizó cifrado simétrico AES en modo CBC implementado en el cliente mediante la biblioteca CryptoJS. Para cada solicitud de clasificación, la extensión genera un vector de inicialización (IV) aleatorio de 16 bytes mediante \texttt{CryptoJS.lib.WordArray.random(16)}, cifra el texto con la llave de 256 bits almacenada por instalación, y serializa tanto el texto cifrado como el IV en formato hexadecimal. La solicitud POST al endpoint \texttt{/classify} incluye el texto cifrado, el IV, el identificador de dispositivo y el nombre de la plataforma de origen.
+
+En el backend, el endpoint \texttt{/classify} recupera la llave de cifrado asociada al dispositivo, ya sea desde un caché en memoria o desde la tabla \texttt{devices} en SQLite. Con esta llave, descifra el texto utilizando PyCryptodome en modo AES-CBC con desrelleno PKCS7, y lo procesa mediante el tokenizador y modelo BERT. La inferencia produce un vector de probabilidades para las cuatro categorías de clasificación, y el backend retorna la etiqueta del nivel con mayor probabilidad junto con su valor de confianza.
+
+Se habilitó además un manejo robusto de errores de comunicación para evitar que una respuesta inválida del servidor ---ya sea por error de descifrado, timeout de red o fallo del modelo--- activara decisiones de mitigación no justificadas. En caso de error, la función \texttt{classifyText()} retorna \texttt{null}, y el service worker omite tanto la notificación como cualquier acción de política, registrando el error en la consola del navegador para diagnóstico posterior.
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.0cm][c]{0.92\linewidth}{\centering
+\textit{Espacio reservado para captura de la consola del backend
+mostrando la recepción de un texto cifrado, su descifrado exitoso y el resultado de clasificación.}}}
+\caption{Clasificación exitosa de texto cifrado en el backend local.}
+\label{fig:evidencia-clasificacion}
+\end{figure}
+
+Con este incremento completado, el componente obtuvo un contrato de clasificación estable, seguro a nivel de aplicación, y apto para alimentar las decisiones de respuesta operativa implementadas en incrementos posteriores.
+
+\subsection{Incremento I4: Notificación contextual y bitácora local}
+\label{subsec:inc-i4}
+
+Con la clasificación funcional, el cuarto incremento buscó transformar el resultado de la clasificación en salidas observables tanto para el usuario final como para la trazabilidad del componente. La necesidad era doble: el usuario debía recibir retroalimentación inmediata sobre el contenido de sus mensajes, y el sistema debía mantener un registro persistente de cada evento clasificado para consulta posterior y análisis.
+
+Para la notificación al usuario, se integró el sistema nativo de notificaciones de Chrome mediante \texttt{chrome.notifications.create()}, generando notificaciones contextuales cuyo contenido varía según el nivel de clasificación. Cuando el texto se clasifica como no ofensivo, la notificación confirma que no se detectó contenido abusivo. Para contenido clasificado como humor ofensivo, intolerancia o violencia, la notificación describe el tipo de contenido detectado e incluye un fragmento truncado del mensaje original para que el usuario pueda identificar a qué envío corresponde la alerta. La elección del icono de notificación también depende del nivel de severidad: los contenidos violentos utilizan un icono específico de alerta roja, mientras que las demás categorías emplean un icono de advertencia estándar.
+
+Para la bitácora local, se implementó la función \texttt{saveLogEntry()}, que almacena cada evento clasificado en \texttt{chrome.storage.local} bajo una estructura de array acumulativo. Cada registro incluye el identificador del dispositivo, la dirección MAC del servidor, la plataforma donde se detectó el mensaje, la marca temporal del evento, el texto completo del mensaje y el nivel de agresividad clasificado. La bitácora se diseñó por acumulación simple, privilegiando la facilidad de implementación y explotación en el contexto de un prototipo académico.
+
+Paralelamente, cada clasificación también se registra en la base de datos SQLite del backend mediante la función \texttt{log\_to\_db()}, que genera un hash SHA-256 sobre la concatenación de los campos del registro junto con un salt aleatorio, proporcionando una verificación de integridad para cada entrada de la bitácora del servidor.
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.0cm][c]{0.92\linewidth}{\centering
+\textit{Espacio reservado para captura de notificación
+de clasificación emitida al usuario.}}}
+\caption{Retroalimentación contextual generada tras la clasificación de un mensaje.}
+\label{fig:evidencia-notificacion}
+\end{figure}
+
+Con este incremento completado, el componente consolidó la trazabilidad mínima necesaria para el seguimiento de operación y habilitó la base de datos local que posteriormente se explotó desde la página de opciones.
+
+\subsection{Incremento I5: Mitigación por dominio con preaviso}
+\label{subsec:inc-i5}
+
+Con la notificación y la bitácora operativas, el quinto incremento introdujo la capacidad de respuesta activa ante clasificaciones críticas. La funcionalidad de mitigación representó la transición del sistema de un rol puramente informativo a un rol con capacidad de intervención operativa, manteniendo los criterios de proporcionalidad y reversibilidad establecidos en la fase de descubrimiento.
+
+La política de mitigación implementada definió dos rutas de activación diferenciadas según el nivel de clasificación. Para contenido clasificado como violento (\texttt{Violence}), el sistema activa el bloqueo del dominio infractor de manera inmediata en el evento actual. Para contenido clasificado como intolerante (\texttt{Intolerance}), el sistema incrementa un contador acumulativo persistente almacenado en \texttt{chrome.storage.local}, y al alcanzar el umbral configurado de cinco mensajes, activa el bloqueo del dominio correspondiente. Las demás clasificaciones generan notificación y registro sin ejecutar mitigación activa.
+
+La persistencia del contador de intolerancia en \texttt{chrome.storage.local} fue una decisión de diseño derivada de la restricción de Manifest V3. Dado que el service worker se suspende entre eventos, un contador almacenado en variable de memoria se reiniciaría a cero con cada reinicio del worker, impidiendo la acumulación real entre sesiones de escritura. La persistencia en almacenamiento local garantizó que el conteo sobreviva a los reinicios del service worker.
+
+Previo al bloqueo efectivo, el sistema implementa un mecanismo de preaviso que muestra al usuario una alerta en pantalla con cuenta regresiva de seis segundos. Esta alerta se renderiza directamente en el DOM de la página activa mediante la función \texttt{showBlockAlert()} del content script, utilizando un overlay con posición fija, fondo rojo, texto descriptivo de la razón del bloqueo y un contador que decrementa cada segundo. El preaviso cumple el criterio de transparencia, informando al usuario sobre la consecuencia inminente y dándole la oportunidad de comprender la situación antes de que el acceso al dominio sea restringido.
+
+Una vez transcurrida la cuenta regresiva, el bloqueo se ejecuta mediante tres capas de protección independientes. La primera capa utiliza la API nativa \texttt{chrome.declarativeNetRequest} para crear una regla dinámica que intercepta cualquier intento de navegación al dominio infractor a nivel de red. La regla se configura con la sintaxis \texttt{||dominio\^{}}, que corresponde al estándar utilizado por bloqueadores de contenido reconocidos y garantiza compatibilidad universal en todos los navegadores basados en Chromium.
+
+La segunda capa redirige inmediatamente todas las pestañas que ya tenían abierto el sitio infractor al momento del bloqueo. Para ello, el sistema consulta todas las pestañas abiertas mediante \texttt{chrome.tabs.query()}, extrae el hostname de cada URL mediante \texttt{new URL(tab.url).hostname} ---evitando comparaciones de string que podrían redirigir accidentalmente pestañas de otras plataformas cuyas URLs contengan el dominio bloqueado en parámetros--- y redirige a \texttt{about:blank} aquellas que coincidan con el dominio bloqueado o sus subdominios.
+
+La tercera capa aborda un escenario descubierto durante la operación en plataformas reales: sitios con service workers agresivos, como Microsoft Teams, sirven la aplicación completa desde caché local, eludiendo la regla de red de la primera capa. Para cubrir este caso, se implementó un listener \texttt{chrome.tabs.onUpdated} que, en el evento \texttt{loading}, verifica si la URL navegada pertenece a un dominio bloqueado y fuerza la redirección a \texttt{about:blank}, independientemente de si el contenido proviene de la red o de la caché del navegador.
+
+Adicionalmente, cada acción de bloqueo se registra en el backend local mediante una solicitud POST al endpoint \texttt{/block-internet}, creando un registro de auditoría en la tabla \texttt{firewall\_actions} de SQLite que documenta el dispositivo, la razón del bloqueo y el dominio restringido.
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.0cm][c]{0.92\linewidth}{\centering
+\textit{Espacio reservado para captura de preaviso con cuenta regresiva
+antes del bloqueo por dominio.}}}
+\caption{Preaviso de mitigación con cuenta regresiva mostrado al usuario.}
+\label{fig:evidencia-prebloqueo}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.0cm][c]{0.92\linewidth}{\centering
+\textit{Espacio reservado para captura de tabs redirigidos
+tras activación de regla de bloqueo.}}}
+\caption{Aplicación efectiva de mitigación por dominio con redirección de pestañas.}
+\label{fig:evidencia-bloqueo-tabs}
+\end{figure}
+
+Con este incremento completado, el componente logró la transición de un sistema solo informativo a un sistema con respuesta operativa graduada, con control explícito de dominio y evidencia auditable de cada mitigación aplicada.
+
+\subsection{Incremento I6: Desbloqueo autorizado y consistencia de interfaz}
+\label{subsec:inc-i6}
+
+Con la mitigación operativa, el sexto incremento tuvo como objetivo garantizar la reversibilidad del bloqueo mediante un flujo autorizado que fuera visible, coherente con el estado persistente y accesible desde la interfaz del popup. Sin este mecanismo, un bloqueo aplicado no tendría ruta de resolución y el dominio quedaría permanentemente inaccesible, lo cual contradecía el criterio de reversibilidad operativa.
+
+Para implementar el desbloqueo, se desarrolló en el popup una sección condicional que se muestra únicamente cuando existe una mitigación activa. La visibilidad de esta sección se controla mediante el listener \texttt{chrome.storage.onChanged}, que detecta cambios en el valor \texttt{internetBlocked} del almacenamiento local y actualiza la interfaz en tiempo real, incluso cuando el popup se mantiene abierto durante un evento de bloqueo.
+
+La solicitud de desbloqueo requiere que el usuario ingrese una contraseña en el campo correspondiente del popup. Al confirmar, ya sea mediante clic en el botón de desbloqueo o mediante la tecla Enter sobre el campo de contraseña, se invoca la función \texttt{tryUnlock()} que envía un mensaje al service worker con el tipo \texttt{unblockInternet} y la contraseña ingresada.
+
+El service worker valida la contraseña y, en caso de éxito, ejecuta la función \texttt{unblockInternet()}, la cual elimina todas las reglas dinámicas acumuladas en \texttt{blockedRules} mediante una única llamada a \texttt{chrome.declarativeNetRequest.updateDynamicRules()}, actualiza el estado persistente estableciendo \texttt{internetBlocked} en \texttt{false} y \texttt{blockedRules} en un array vacío, registra la acción de desbloqueo en el backend para auditoría, y re-envía el estado habilitado a todos los content scripts activos para que restablezcan la clasificación en todas las plataformas.
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.0cm][c]{0.92\linewidth}{\centering
+\textit{Espacio reservado para captura de popup
+con mitigación activa y formulario de desbloqueo.}}}
+\caption{Flujo de desbloqueo autorizado desde la interfaz del popup.}
+\label{fig:evidencia-popup-desbloqueo}
+\end{figure}
+
+Con este incremento, el componente cerró la lógica de gobernanza operativa, evitando mitigaciones permanentes y preservando control explícito de reversión bajo autorización.
+
+\subsection{Incremento I7: Explotación de registros y exportación}
+\label{subsec:inc-i7}
+
+El séptimo incremento se orientó a habilitar el uso analítico de la bitácora acumulada en el almacenamiento local, sin requerir acceso directo a la base de datos del backend. La necesidad de esta funcionalidad surgió del contexto académico del prototipo, donde la capacidad de consultar, inspeccionar y exportar registros resulta esencial para la generación de evidencia y la preparación de anexos documentales.
+
+Para cubrir esta necesidad, se desarrolló la página de opciones de la extensión, accesible desde el popup mediante el botón ``Ver Registros'' que invoca \texttt{chrome.runtime.getURL("options/options.html")}. La página presenta una tabla dinámica que muestra los registros almacenados con columnas para identificador de dispositivo, plataforma, fecha y hora, mensaje truncado y nivel de agresividad. La función \texttt{renderLogs()} construye las filas de la tabla a partir del array de logs recuperado de \texttt{chrome.storage.local}, con truncamiento de mensajes largos a 50 caracteres para mantener la legibilidad.
+
+Para la inspección puntual de un registro, se implementó un evento de clic por fila que muestra el mensaje completo en un diálogo de alerta, permitiendo al usuario leer el texto íntegro de cada evento clasificado.
+
+La funcionalidad de exportación se implementó mediante la biblioteca XLSX (SheetJS), que permite generar archivos Excel directamente desde el navegador. Al presionar el botón ``Descargar Excel'', el sistema transforma los registros almacenados en un formato tabular con columnas descriptivas en español (ID, Plataforma, Fecha y hora, Mensaje, Nivel de agresividad), crea un libro de trabajo con una hoja denominada ``Registrations'' y descarga el archivo como \texttt{message\_records.xlsx}. Esta funcionalidad proporciona una salida documental portable que facilita la revisión de operación, el análisis de datos y la preparación de anexos de evidencia.
+
+Adicionalmente, al cargar la página de opciones se extraen las plataformas únicas presentes en los registros almacenados y se envían al backend mediante el endpoint \texttt{/register-device}, actualizando el registro del dispositivo con la información contextual de las plataformas observadas.
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.0cm][c]{0.92\linewidth}{\centering
+\textit{Espacio reservado para captura de página de opciones
+con tabla de registros visibles.}}}
+\caption{Consulta del historial local de eventos clasificados.}
+\label{fig:evidencia-opciones-tabla}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.0cm][c]{0.92\linewidth}{\centering
+\textit{Espacio reservado para captura de exportación a Excel
+desde la interfaz de opciones.}}}
+\caption{Exportación de la bitácora de eventos para análisis externo.}
+\label{fig:evidencia-exportacion}
+\end{figure}
+
+\subsection{Incremento I8: Estabilización y endurecimiento técnico}
+\label{subsec:inc-i8}
+
+El octavo incremento se orientó a resolver comportamientos observados durante la operación del componente en plataformas reales, especialmente en escenarios de caché agresiva, service workers de sitio, múltiples dominios bloqueados simultáneamente y reinicios del módulo de fondo. Este incremento no introduce funcionalidad nueva, sino que consolida la robustez de los mecanismos construidos anteriormente frente a condiciones de uso real.
+
+El primer ajuste significativo fue la migración del mecanismo de bloqueo. El comportamiento original del sistema bloqueaba todo el acceso a internet mediante una regla de firewall global del sistema operativo, lo que impedía cualquier actividad en la red. Esta aproximación se descartó porque resultaba desproporcionada y requería permisos de administrador. Se migró hacia la API nativa \texttt{chrome.declarativeNetRequest} de Manifest V3, que permite crear reglas de red dinámicas directamente desde la extensión, sin intervención del sistema operativo.
+
+El segundo ajuste fue la adopción de la sintaxis \texttt{urlFilter: ||dominio\^{}} en lugar de \texttt{requestDomains}. Se detectó que \texttt{requestDomains} presenta soporte incompleto en ciertos builds de Chromium y no intercepta correctamente las navegaciones iniciadas desde la barra de direcciones. La sintaxis \texttt{||dominio\^{}} corresponde al estándar utilizado por bloqueadores de contenido reconocidos como uBlock Origin y AdBlock, y garantiza compatibilidad universal.
+
+El tercer ajuste implementó soporte para múltiples dominios bloqueados simultáneamente. El sistema anterior utilizaba un único identificador de regla fijo y almacenaba un solo dominio como cadena de texto, de modo que cada nuevo bloqueo sobreescribía el anterior. Se migró a un esquema con base de identificador \texttt{BLOCK\_RULE\_BASE = 2000} con asignación dinámica de IDs únicos por dominio, y se reemplazó el campo \texttt{blockedDomain} por un array \texttt{blockedRules} de objetos \texttt{\{domain, ruleId\}}, permitiendo la acumulación y la eliminación unificada en el desbloqueo.
+
+El cuarto ajuste corrigió un problema de redirección accidental. La comparación \texttt{tab.url.includes(domain)} resultaba demasiado amplia: si la URL de Moodle contenía el dominio bloqueado en un parámetro de query (por ejemplo, un redirect OAuth), la pestaña de Moodle también era redirigida, destruyendo el content script y dejando esa plataforma sin cobertura. Se reemplazó la comparación de string por extracción de hostname mediante \texttt{new URL(tab.url).hostname}, comparando únicamente el host exacto o sus subdominios.
+
+El quinto ajuste incorporó la cobertura del dominio alternativo de Microsoft Teams. Se detectó que Microsoft Teams opera bajo dos dominios: \texttt{teams.microsoft.com} y \texttt{teams.cloud.microsoft}. Se añadieron los patrones correspondientes tanto en el \texttt{manifest.json} como en la función \texttt{getPlatform()} del service worker.
+
+Finalmente, se ajustó la restricción de tipos de recursos en las reglas dinámicas. La regla inicial bloqueaba todos los tipos de recursos, incluyendo \texttt{xmlhttprequest} y \texttt{websocket}, lo que interrumpía las llamadas API internas de Teams mientras la página permanecía visible. Se limitó la regla exclusivamente a \texttt{main\_frame} y \texttt{sub\_frame}, bloqueando solo la navegación al sitio sin afectar solicitudes internas de páginas ya cargadas.
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.0cm][c]{0.92\linewidth}{\centering
+\textit{Espacio reservado para captura de la extensión operando
+correctamente en Microsoft Teams (teams.cloud.microsoft) con múltiples dominios configurados en el manifest.}}}
+\caption{Extensión operando en Microsoft Teams tras endurecimiento técnico.}
+\label{fig:evidencia-endurecimiento}
+\end{figure}
+
+Con este incremento, el componente fortaleció su estabilidad en condiciones de uso real y consolidó un comportamiento predecible entre plataformas heterogéneas, resolviendo los problemas técnicos documentados en la bitácora de cambios del proyecto.
+
+\section{Integración con Servicio Local y Persistencia}
+\label{sec:metodologia-integracion}
+
+\subsection{Responsabilidades del backend en la arquitectura}
+\label{subsec:integracion-backend}
+
+En la arquitectura del componente, el backend local implementado en Flask cumple cuatro responsabilidades claramente diferenciadas. La primera es el registro y actualización de dispositivos, gestionando la asociación entre identificadores y llaves de cifrado mediante el mecanismo de \textit{upsert} implementado en la función \texttt{upsert\_device()}. La segunda es el descifrado y clasificación del payload textual, utilizando la llave almacenada para el dispositivo y el modelo BERT local para la inferencia. La tercera es la persistencia de logs de clasificación en SQLite, con generación de hash de integridad por registro. La cuarta es la auditoría de acciones de bloqueo y desbloqueo, registradas en la tabla \texttt{firewall\_actions}.
+
+Es metodológicamente relevante destacar que la acción de bloqueo efectiva se ejecuta en la extensión mediante reglas dinámicas de Chrome, mientras que los endpoints \texttt{/block-internet} y \texttt{/unblock-internet} del servidor funcionan exclusivamente como registros auditables del evento operativo. Esta separación garantiza que la mitigación opere incluso si el backend no está disponible temporalmente, mientras que la auditoría se completa cuando la comunicación se restablece.
+
+\subsection{Modelo de persistencia}
+\label{subsec:integracion-persistencia}
+
+La persistencia del sistema se distribuye en dos capas complementarias. En la capa del cliente, \texttt{chrome.storage.local} almacena la identidad del dispositivo, la llave de cifrado, el estado de habilitación de la extensión, la bitácora de eventos clasificados, las reglas de bloqueo activas, el contador de mensajes intolerantes y el estado de mitigación. En la capa del servidor, SQLite almacena los dispositivos registrados con su llave y plataformas asociadas, los registros de clasificación con marca temporal, hash e integridad, y las acciones de mitigación auditadas.
+
+Esta estrategia permitió equilibrar la autonomía de la extensión ---que puede operar, clasificar y mitigar sin el backend activo--- con la trazabilidad centralizada proporcionada por la base de datos del servidor en entorno de laboratorio local.
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.0cm][c]{0.92\linewidth}{\centering
+\textit{Espacio reservado para captura de registros
+BLOCK y UNBLOCK en SQLite.}}}
+\caption{Trazabilidad de acciones de mitigación en la base de datos del backend.}
+\label{fig:evidencia-sqlite-auditoria}
+\end{figure}
+
+\subsection{Ciclo de inicialización del modelo local}
+\label{subsec:integracion-modelo}
+
+El servicio local implementa carga diferida del modelo de clasificación, de modo que el servidor puede arrancar incluso si los artefactos del tokenizador no están presentes en el directorio local. La función \texttt{ensure\_model\_loaded()} verifica si el modelo y el tokenizador ya se encuentran cargados en memoria. Cuando el tokenizador no dispone de archivos locales (\texttt{vocab.txt}, \texttt{tokenizer.json} u otros artefactos de tokenización), el backend ejecuta un bootstrap controlado descargando el tokenizador desde el repositorio \texttt{dccuchile/bert-base-spanish-wwm-cased} de HuggingFace y almacenándolo localmente para usos posteriores.
+
+Este comportamiento se documenta en la metodología porque condiciona la replicabilidad del sistema, especialmente en el primer arranque de entornos no inicializados donde se requiere conectividad a internet únicamente durante la descarga inicial del tokenizador.
+
+\section{Configuración, Despliegue y Réplica}
+\label{sec:metodologia-replica}
+
+\subsection{Precondiciones de entorno}
+\label{subsec:replica-precondiciones}
+
+La réplica del componente requiere un conjunto de precondiciones técnicas mínimas que garantizan la operación correcta de todos los módulos del sistema. Se necesita un intérprete Python con las dependencias \texttt{flask}, \texttt{transformers}, \texttt{torch}, \texttt{psutil} y \texttt{pycryptodome} para el backend local. Se requiere un entorno Node.js con npm para la instalación de dependencias y compilación de los bundles de la extensión mediante Webpack. El navegador debe ser basado en Chromium con el modo desarrollador de extensiones habilitado. Los artefactos del modelo local de clasificación deben estar presentes en el directorio \texttt{modelo\_local}, o el sistema los descargará en el primer arranque. Finalmente, se requiere conectividad local al puerto 5000 del servicio de clasificación.
+
+\subsection{Secuencia de construcción y carga}
+\label{subsec:replica-secuencia}
+
+La secuencia operativa definida para la réplica del componente sigue cinco pasos ordenados. En primer lugar, se inicia el backend local de clasificación mediante el comando \texttt{python server.py}, que arranca el servidor Flask en el puerto 5000 e inicializa la base de datos SQLite si no existe previamente. En segundo lugar, se instalan las dependencias del proyecto de extensión mediante \texttt{npm install} en el directorio \texttt{extension-social}. En tercer lugar, se compilan los bundles mediante \texttt{npm run build}, generando los archivos \texttt{dist/background.bundle.js} y \texttt{dist/contentScript.bundle.js}. En cuarto lugar, se carga la carpeta \texttt{extension-social} como extensión sin empaquetar en la página de extensiones del navegador. En quinto lugar, se valida la ejecución navegando a los dominios configurados y verificando que la extensión captura, clasifica y notifica correctamente.
+
+\begin{verbatim}
+python server.py
+npm install
+npm run build
+\end{verbatim}
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.0cm][c]{0.92\linewidth}{\centering
+\textit{Espacio reservado para captura de carga de extensión
+en página de extensiones del navegador.}}}
+\caption{Despliegue local de la extensión en modo desarrollador.}
+\label{fig:evidencia-despliegue}
+\end{figure}
+
+\section{Riesgos, Limitaciones y Control Metodológico}
+\label{sec:metodologia-riesgos}
+
+\subsection{Riesgos técnicos asumidos}
+\label{subsec:riesgos-tecnicos}
+
+Durante la construcción se identificaron riesgos inherentes al tipo de solución implementada. Los cambios de interfaz en plataformas externas pueden afectar la capacidad de captura del content script, ya que las heurísticas de detección de campos editables dependen de atributos y estructuras del DOM que los proveedores pueden modificar sin previo aviso. La suspensión del service worker entre eventos introduce el riesgo de pérdida de estado en memoria, mitigado mediante persistencia explícita en \texttt{chrome.storage.local}. La navegación desde caché o service worker de sitio puede eludir las reglas de red, riesgo cubierto por la tercera capa de bloqueo implementada en el incremento de estabilización. La dependencia del backend local implica que la clasificación y la auditoría se interrumpen si el servidor no está activo, aunque la extensión continúa operando con las demás funcionalidades.
+
+La metodología enfrentó estos riesgos mediante incrementos de endurecimiento, persistencia de estado y control explícito de transiciones operativas, documentados en la bitácora de cambios del proyecto.
+
+\subsection{Limitaciones reconocidas del prototipo}
+\label{subsec:riesgos-limitaciones}
+
+El componente se diseñó como prototipo académico y en ese contexto se reconocen limitaciones metodológicas que no invalidan su objetivo pero delimitan su interpretación. La operación se validó en entorno local controlado, sin exposición a condiciones de red distribuida. La autenticación de desbloqueo se basa en una contraseña estática de prototipo, sin gestión de identidades institucional. El transporte HTTP local se complementa con cifrado de payload a nivel de aplicación, pero no cuenta con cifrado de canal TLS. La extensión no implementa gestión de múltiples perfiles de supervisor ni mecanismos de actualización remota de políticas.
+
+Estas limitaciones se documentan para transparencia metodológica y para orientar la evolución futura del componente hacia un producto de mayor madurez operativa.
+
+\section{Síntesis de la Metodología Aplicada}
+\label{sec:metodologia-sintesis}
+
+La metodología aplicada permitió construir el componente mediante una secuencia coherente de descubrimiento técnico, diseño arquitectónico, selección de tecnologías y construcción incremental. El proceso partió de una caracterización realista del problema de intervención y de las restricciones técnicas del entorno Manifest V3, continuó con el modelado progresivo de la arquitectura mediante vistas de contexto, flujo, secuencia y estados, y culminó en una implementación integrada que articula captura contextual, clasificación segura, notificación, registro, mitigación proporcional por dominio y desbloqueo autorizado.
+
+Cada funcionalidad se desarrolló como un incremento con dependencias explícitas, asegurando que las precondiciones estructurales estuvieran consolidadas antes de introducir capacidades más complejas. La fase de estabilización permitió ajustar la solución a comportamientos reales de navegación, incluyendo escenarios de caché agresiva, service workers de sitio, acumulación de reglas de bloqueo y sincronización de estado entre módulos.
+
+La integración con el servicio local proporcionó clasificación semántica mediante BERT, persistencia en SQLite y auditoría de acciones críticas, mientras que las interfaces de popup y opciones habilitaron el control operativo y la explotación documental de los registros. La secuencia de réplica definida garantiza que el componente pueda ser reconstruido y desplegado en cualquier entorno que cumpla las precondiciones técnicas documentadas.
+
+En síntesis, la metodología no solo describe cómo se construyó el producto software, sino que también garantiza trazabilidad entre las decisiones de ingeniería, los artefactos de implementación y la documentación académica del componente.
+

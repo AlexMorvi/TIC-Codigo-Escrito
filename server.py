@@ -198,7 +198,7 @@ def ensure_model_loaded() -> None:
         print(f"Tokenizer bootstrap OK: '{tokenizer_model}' guardado en '{model_path}'.")
 
 # Definir etiquetas de respaldo (se usa id2label del modelo cuando existe)
-labels = ["No Offensive", "Humor and Offensive Comments", "Sexism", "Violence"]
+labels = ["No Offensive", "Humor and Offensive Comments", "Intolerance", "Violence"]
 
 
 def resolve_label(index: int) -> str:
@@ -249,12 +249,12 @@ def unblock_internet():
         print(f"Error en /unblock-internet: {e}")
         return jsonify({"error": "Failed to log unblock"}), 500
 
-sexism_count = 0  # Contador global para mensajes clasificados como "Sexism"
+intolerance_count = 0  # Contador global para mensajes clasificados como "Intolerance"
 
 @app.route('/reset-counter', methods=['POST'])
 def reset_counter():
-    global sexism_count
-    sexism_count = 0  # Reinicia el contador
+    global intolerance_count
+    intolerance_count = 0  # Reinicia el contador
     print("Counter reset to 0.")
     return jsonify({"status": "Counter reset to 0"}), 200
 
@@ -373,7 +373,7 @@ def classify_text():
         label_map = {
             "no ofensivo": "No Offensive",
             "humor negro": "Humor and Offensive Comments",
-            "intolerancia": "Sexism",
+            "intolerancia": "Intolerance",
             "violencia": "Violence",
         }
         classification = label_map.get(classification_norm, classification)

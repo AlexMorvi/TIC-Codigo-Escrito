@@ -215,10 +215,10 @@ const getPlatform = (url) => {
     return Object.entries(platforms).find(([key]) => url.includes(key))?.[1] || 'Desconocida';
 };
 
-// Variable para contar los mensajes sexistas detectados.
+// Variable para contar los mensajes intolerantes detectados.
 // Se persiste en storage para sobrevivir reinicios del service worker MV3.
-let sexismCount = 0;
-chrome.storage.local.get(["sexismCount"], (r) => { sexismCount = r.sexismCount || 0; });
+let intoleranceCount = 0;
+chrome.storage.local.get(["intoleranceCount"], (r) => { intoleranceCount = r.intoleranceCount || 0; });
 
 // Función para bloquear el sitio donde se cometió la infracción usando declarativeNetRequest.
 // Soporta múltiples dominios bloqueados simultáneamente.
@@ -367,13 +367,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 // Bloquea internet según las reglas definidas.
                 if (response.level === "Violence") {
                     blockInternet("Contenido violento detectado en el mensaje", 6, sender.tab?.url || "");
-                } else if (response.level === "Sexism") {
-                    sexismCount++;
-                    chrome.storage.local.set({ sexismCount }); // Persistir en storage
-                    if (sexismCount >= 5) {
-                        blockInternet(`Detectados ${sexismCount} mensajes sexistas`, 6, sender.tab?.url || "");
-                        sexismCount = 0;
-                        chrome.storage.local.set({ sexismCount }); // Resetear en storage
+                } else if (response.level === "Intolerance") {
+                    intoleranceCount++;
+                    chrome.storage.local.set({ intoleranceCount }); // Persistir en storage
+                    if (intoleranceCount >= 5) {
+                        blockInternet(`Detectados ${intoleranceCount} mensajes intolerantes`, 6, sender.tab?.url || "");
+                        intoleranceCount = 0;
+                        chrome.storage.local.set({ intoleranceCount }); // Resetear en storage
                     }
                 }
 
@@ -388,8 +388,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                     notificationMessage = `No se detectó contenido abusivo en: "${truncateText(message.text, 20)}".`;
                 } else if (level === "Humor and Offensive Comments") {
                     notificationMessage = `Se detectó humor ofensivo en: "${truncateText(message.text, 20)}".`;
-                } else if (level === "Sexism") {
-                    notificationMessage = `Se detectó lenguaje sexista en: "${truncateText(message.text, 20)}".`;
+                } else if (level === "Intolerance") {
+                    notificationMessage = `Se detectó lenguaje intolerante en: "${truncateText(message.text, 20)}".`;
                 } else if (level === "Violence") {
                     notificationMessage = `Se detectó contenido violento en: "${truncateText(message.text, 20)}".`;
                 }

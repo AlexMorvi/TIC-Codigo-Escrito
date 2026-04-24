@@ -1,0 +1,7 @@
+The growth of interactions on virtual educational platforms exposes students and teachers to abusive messages, while institutions do not always have direct control over third-party platform infrastructure. In response to this problem, the project aims to develop a secure mechanism to capture, monitor, log, and visualize text inputs, integrated with an artificial intelligence classification system to detect and notify potentially abusive content in a timely manner.
+
+Methodologically, an incremental and iterative approach focused on integrating real components was applied. A Manifest V3 browser extension identifies text input fields in educational domains, detects message submission events, and sends AES-encrypted text to a local Flask server. The server decrypts the payload, classifies it with a local Transformer model into four categories (No Offensive, Humor and Offensive Comments, Intolerance, and Violence), and returns the risk level. Based on this response, the extension issues notifications, stores local logs, enables review and Excel export, and records audit events in SQLite. As a mitigation measure, reversible blocking of the offending domain is applied through declarativeNetRequest, with authorized unblocking from the extension interface.
+
+Functional tests confirmed end-to-end operation of capture, classification, notification, logging, and mitigation flows in the target prototype environment.
+
+Keywords: content moderation, browser extension, artificial intelligence, AES encryption, educational platforms, cybersecurity.

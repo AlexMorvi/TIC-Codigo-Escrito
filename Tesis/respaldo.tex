@@ -1,0 +1,154 @@
+% Capítulo 3: Pruebas, Resultados, Conclusiones y Recomendaciones
+
+\section[Pruebas, Resultados, Conclusiones y Recomendaciones]{Pruebas, Resultados, Conclusiones y Recomendaciones}
+\label{sec:capitulo-3}
+
+Este capítulo presenta la evaluación del producto final demostrable, a través de pruebas funcionales y resultados observables del sistema en operación. La evaluación se centra en verificar que el componente cumple su propósito en escenarios reales de uso: capturar entradas textuales en plataformas educativas, someterlas a clasificación, notificar al usuario ante contenido potencialmente abusivo y conservar evidencia para consulta y exportación.
+
+Se enfatiza que el análisis se construye únicamente con base en comportamientos visibles (flujos ejecutados y salidas generadas), sin describir detalles internos de implementación.
+
+\subsection{Pruebas del sistema}
+\label{subsec:cap3-pruebas}
+
+\subsubsection{Entorno de prueba y criterios}
+\label{subsubsec:cap3-entorno}
+
+Las pruebas se ejecutaron en un entorno de escritorio con navegador compatible con extensiones modernas y un servicio local disponible para clasificación. Se utilizaron escenarios funcionales enfocados en: (i) interacción del usuario con campos de texto y acciones de envío, (ii) visualización de alertas/notificaciones, (iii) persistencia de registros y (iv) exportación de evidencia. Como criterio de aceptación se consideró que, ante cada escenario, el sistema produce una salida verificable (notificación, alerta, registro visualizable o archivo exportado), manteniendo operación estable.
+
+\subsubsection{Escenarios de prueba funcional}
+\label{subsubsec:cap3-escenarios}
+
+La Tabla \ref{tab:cap3-pruebas} resume los escenarios ejecutados. Cada escenario se describe como un flujo reproducible, con entradas, acciones y salidas observables.
+
+\begin{table}[h]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{p{0.09\linewidth} p{0.23\linewidth} p{0.58\linewidth}}
+\hline
+\textbf{ID} & \textbf{Funcionalidad evaluada} & \textbf{Descripción del escenario (entrada, acción y salida)} \\
+\hline
+P1 & Activación y control de uso & Entrada: usuario habilita/deshabilita el componente. Acción: alterna el estado durante una sesión. Salida: el sistema ejecuta o suspende la captura, la notificación y el registro según el estado seleccionado. \\
+\hline
+P2 & Captura y clasificación al enviar & Entrada: mensaje redactado en una plataforma educativa. Acción: envío del mensaje. Salida: se observa una notificación con el resultado de clasificación y se registra el evento para consulta posterior. \\
+\hline
+P3 & Notificación y retroalimentación & Entrada: mensajes con distinto nivel de severidad percibida. Acción: envío de mensajes. Salida: las notificaciones reflejan cambios en el nivel reportado y permiten al usuario reconocer la categoría comunicada. \\
+\hline
+P4 & Registro e historial consultable & Entrada: múltiples envíos en distintas sesiones/plataformas. Acción: apertura de la interfaz de historial. Salida: se visualiza un listado con marcas temporales, plataforma y nivel reportado; el usuario puede inspeccionar el detalle de un registro. \\
+\hline
+P5 & Exportación de evidencia & Entrada: historial con registros existentes. Acción: ejecución de exportación. Salida: se genera un archivo tabular con los registros, apto para análisis externo. \\
+\hline
+P6 & Mitigación activa con preaviso & Entrada: mensaje clasificado como crítico. Acción: envío del mensaje. Salida: se observa un preaviso visible previo a la medida y el sistema refleja el estado de mitigación activa. \\
+\hline
+P7 & Desbloqueo y restauración de operación & Entrada: estado de mitigación activo. Acción: ingreso de credencial y solicitud de desbloqueo. Salida: se restablece el estado operativo y el sistema confirma el cambio en la interfaz. \\
+\hline
+P8 & Tolerancia a indisponibilidad del servicio & Entrada: servicio de clasificación no disponible temporalmente. Acción: envío de mensaje. Salida: el sistema mantiene estabilidad, evita conclusiones erróneas y no ejecuta acciones de mitigación sin una respuesta válida. \\
+\hline
+\end{tabular}
+\caption{Escenarios de prueba funcional aplicados al producto demostrable.}
+\label{tab:cap3-pruebas}
+\end{table}
+
+\subsubsection{Evidencia de ejecución de escenarios}
+\label{subsubsec:cap3-evidencias-pruebas}
+
+Para mantener trazabilidad visual de la evaluación, se preparan espacios formales para evidencias gráficas asociadas a los escenarios principales.
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.5cm][c]{0.9\linewidth}{\centering \textit{Espacio reservado para captura de pantalla del control de activación/desactivación del componente.}}}
+\caption{Evidencia del escenario P1: gobernanza del uso mediante control de activación.}
+\label{fig:cap3-prueba-activacion}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.5cm][c]{0.9\linewidth}{\centering \textit{Espacio reservado para captura de pantalla de una notificación emitida tras el envío de un mensaje evaluado.}}}
+\caption{Evidencia del escenario P2--P3: notificación asociada a la clasificación de un mensaje.}
+\label{fig:cap3-prueba-notificacion}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.5cm][c]{0.9\linewidth}{\centering \textit{Espacio reservado para captura de pantalla de la interfaz de historial con registros visibles.}}}
+\caption{Evidencia del escenario P4: consulta del historial de eventos detectados.}
+\label{fig:cap3-prueba-historial}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.5cm][c]{0.9\linewidth}{\centering \textit{Espacio reservado para captura de pantalla del resultado de exportación (archivo generado o confirmación de descarga).}}}
+\caption{Evidencia del escenario P5: exportación de evidencia para análisis posterior.}
+\label{fig:cap3-prueba-exportacion}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.5cm][c]{0.9\linewidth}{\centering \textit{Espacio reservado para captura de pantalla del preaviso de mitigación y del estado de mitigación activa.}}}
+\caption{Evidencia del escenario P6: preaviso visible previo a la mitigación activa.}
+\label{fig:cap3-prueba-preaviso}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox[c][5.5cm][c]{0.9\linewidth}{\centering \textit{Espacio reservado para captura de pantalla del desbloqueo y retorno a estado normal.}}}
+\caption{Evidencia del escenario P7: flujo de desbloqueo y restauración de operación.}
+\label{fig:cap3-prueba-desbloqueo}
+\end{figure}
+
+\subsection{Resultados obtenidos}
+\label{subsec:cap3-resultados}
+
+Los resultados se presentan como logros observables derivados de la ejecución de los escenarios descritos. En conjunto, los resultados evidencian que el sistema es operativo y que su comportamiento es consistente con el alcance planteado.
+
+\subsubsection{R1: operación efectiva sobre entradas textuales en plataformas educativas}
+\label{subsubsec:cap3-r1}
+
+Se observó que el sistema opera sobre la interacción del usuario en plataformas web objetivo, capturando el contenido ingresado en campos de texto y asociando la evaluación al momento de envío. El comportamiento observado confirma que la herramienta se integra en el flujo natural de uso de plataformas educativas sin requerir modificaciones de dichas plataformas.
+
+\subsubsection{R2: retroalimentación oportuna mediante notificaciones}
+\label{subsubsec:cap3-r2}
+
+En los escenarios de envío, el sistema emitió notificaciones visibles que informan al usuario sobre la presencia de contenido potencialmente abusivo y su nivel reportado. Esta retroalimentación se presentó de forma consistente ante múltiples envíos, permitiendo que el usuario identifique el tipo de alerta generada durante la interacción.
+
+\subsubsection{R3: registro persistente y consulta del historial de eventos}
+\label{subsubsec:cap3-r3}
+
+Se evidenció la conservación de un historial consultable con los eventos generados durante el uso. La interfaz de consulta permitió visualizar el conjunto de registros y acceder al detalle bajo demanda, lo cual habilita seguimiento y análisis posterior en el contexto académico.
+
+\subsubsection{R4: portabilidad de evidencia mediante exportación}
+\label{subsubsec:cap3-r4}
+
+Se verificó la exportación de registros a un formato tabular externo. Este resultado habilita el uso de herramientas de análisis ofimático para tratamiento posterior de evidencia, y facilita la elaboración de reportes con base en datos generados por el sistema durante su operación.
+
+\subsubsection{R5: mitigación activa reversible ante eventos críticos}
+\label{subsubsec:cap3-r5}
+
+En escenarios de mayor severidad, se observó que el sistema activa una medida operativa acompañada de un preaviso visible y que dicha medida puede revertirse mediante el flujo de desbloqueo. Este comportamiento demuestra que la herramienta no solo informa, sino que también puede ejecutar una respuesta operativa controlada cuando la situación lo demanda, manteniendo reversibilidad como criterio práctico de uso.
+
+\subsection{Conclusiones}
+\label{subsec:cap3-conclusiones}
+
+Con base en las pruebas funcionales y los resultados obtenidos, se concluye lo siguiente:
+
+\begin{itemize}
+	\item El producto final demostrable es operativo y ejecuta de forma consistente el flujo principal de captura, evaluación, notificación y registro durante el uso de plataformas educativas.
+	\item La retroalimentación al usuario se presenta de manera oportuna en el momento de interacción, lo cual permite reconocer eventos potencialmente abusivos sin interrumpir de forma desproporcionada la experiencia.
+	\item La capacidad de consulta y exportación del historial materializa evidencia utilizable para revisión y análisis posterior, fortaleciendo el valor del sistema en un contexto académico.
+	\item La mitigación activa reversible introduce una respuesta operativa adicional para eventos críticos; su acompañamiento con preaviso contribuye a transparencia del comportamiento del sistema.
+	\item Se identifican limitaciones prácticas inherentes a la evaluación: la operación depende de la disponibilidad del servicio de clasificación en el entorno local y de condiciones del entorno del usuario (navegador y políticas del equipo), lo que puede influir en continuidad de operación y en la cobertura de escenarios.
+\end{itemize}
+
+\subsection{Recomendaciones}
+\label{subsec:cap3-recomendaciones}
+
+A partir de las limitaciones observadas durante la evaluación y de oportunidades de mejora del producto, se proponen las siguientes recomendaciones:
+
+\begin{itemize}
+	\item Incorporar configuraciones de uso para el usuario (por ejemplo, habilitar o deshabilitar tipos de alerta, ajustar umbrales de intervención y personalizar mensajes), con el fin de reducir fricción y mejorar control de la herramienta.
+	\item Mejorar la experiencia de revisión de historial mediante filtros y búsqueda por plataforma, fecha o nivel, para facilitar análisis posterior cuando el volumen de registros sea elevado.
+	\item Incluir un mecanismo explícito de gestión de retención de evidencia (borrado por rango temporal y políticas de resguardo) para fortalecer prácticas de privacidad y administración de datos.
+	\item Fortalecer el manejo de indisponibilidad del servicio de clasificación con mensajes claros para el usuario (estado del servicio y acciones sugeridas), evitando interpretaciones erróneas cuando no exista respuesta de evaluación.
+	\item Ampliar la evaluación a más plataformas educativas y variaciones de interfaz, con el propósito de medir estabilidad del comportamiento del componente ante cambios de diseño en las plataformas objetivo.
+	\item Evaluar alternativas de despliegue del servicio de clasificación que reduzcan fricción operativa (por ejemplo, empaquetado instalable o ejecución como servicio), manteniendo el control de privacidad y el alcance del proyecto.
+\end{itemize}
+
